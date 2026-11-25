@@ -1,0 +1,1096 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ (رندر)، ۲ (صوتی)، ۳ (محیط شهری)، ۴ (کاراکتر)، ۵ (جمعیت) و ۶ (دیالوگ) ساخته شده‌اند.
+اکنون فاز ۷ را اضافه کن: سیستم آب‌وهوای پویا با باران، برف، طوفان، مه،
+و تأثیر کامل بر گیم‌پلی، فیزیک پرچم، روحیه جمعیت و نورپردازی.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── weather/
+│   ├── WeatherManager.ts
+│   ├── WeatherSystem.ts
+│   ├── WeatherState.ts
+│   ├── RainSystem.ts
+│   ├── RainDrops.ts
+│   ├── RainSplash.ts
+│   ├── SnowSystem.ts
+│   ├── SnowFlakes.ts
+│   ├── SnowAccumulation.ts
+│   ├── StormSystem.ts
+│   ├── Lightning.ts
+│   ├── Thunder.ts
+│   ├── FogSystem.ts
+│   ├── WindSystem.ts
+│   ├── PuddleSystem.ts
+│   ├── WetSurfaces.ts
+│   ├── WeatherEffects.ts
+│   ├── WeatherCycle.ts
+│   └── types.ts
+├── weather/shaders/
+│   ├── rain.vert.wgsl
+│   ├── rain.frag.wgsl
+│   ├── rain_splash.vert.wgsl
+│   ├── rain_splash.frag.wgsl
+│   ├── snow.vert.wgsl
+│   ├── snow.frag.wgsl
+│   ├── lightning.vert.wgsl
+│   ├── lightning.frag.wgsl
+│   ├── fog_volume.vert.wgsl
+│   ├── fog_volume.frag.wgsl
+│   ├── wet_surface.frag.wgsl
+│   └── puddle.frag.wgsl
+├── config/
+│   └── weatherConfig.ts
+└── audio/
+    ├── RainSound.ts
+    ├── ThunderSound.ts
+    ├── WindStormSound.ts
+    └── SnowSound.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی آب‌وهوا (src/config/weatherConfig.ts)
+═══════════════════════════════════════════
+
+const WEATHER_CONFIG = {
+  // انواع آب‌وهوا
+  TYPES: {
+    CLEAR: {
+      name: 'صاف',
+      windStrength: 1.0,
+      visibility: 1.0,
+      moraleEffect: 0,
+      flagEffect: 0,
+    },
+    CLOUDY: {
+      name: 'ابری',
+      windStrength: 1.5,
+      visibility: 0.9,
+      moraleEffect: -1,
+      flagEffect: 0.1,
+    },
+    RAIN_LIGHT: {
+      name: 'باران ملایم',
+      windStrength: 2.0,
+      visibility: 0.7,
+      moraleEffect: -3,
+      flagEffect: 0.3,
+      rainIntensity: 0.3,
+    },
+    RAIN_HEAVY: {
+      name: 'باران شدید',
+      windStrength: 4.0,
+      visibility: 0.5,
+      moraleEffect: -8,
+      flagEffect: 0.6,
+      rainIntensity: 0.8,
+    },
+    STORM: {
+      name: 'طوفان',
+      windStrength: 8.0,
+      visibility: 0.3,
+      moraleEffect: -15,
+      flagEffect: 1.0,
+      rainIntensity: 1.0,
+      lightning: true,
+    },
+    SNOW_LIGHT: {
+      name: 'برف ملایم',
+      windStrength: 1.5,
+      visibility: 0.8,
+      moraleEffect: -2,
+      flagEffect: 0.2,
+      snowIntensity: 0.3,
+    },
+    SNOW_HEAVY: {
+      name: 'برف شدید',
+      windStrength: 3.0,
+      visibility: 0.5,
+      moraleEffect: -10,
+      flagEffect: 0.5,
+      snowIntensity: 0.9,
+    },
+    BLIZZARD: {
+      name: 'کولاک',
+      windStrength: 7.0,
+      visibility: 0.2,
+      moraleEffect: -20,
+      flagEffect: 0.9,
+      snowIntensity: 1.0,
+    },
+    FOG: {
+      name: 'مه',
+      windStrength: 0.5,
+      visibility: 0.4,
+      moraleEffect: -5,
+      flagEffect: 0,
+      fogDensity: 0.8,
+    },
+  },
+  
+  // تنظیمات باران
+  RAIN: {
+    MAX_DROPS: 50000,             // حداکثر قطرات
+    DROP_SIZE: { min: 0.02, max: 0.05 },  // متر
+    DROP_SPEED: { min: 8, max: 12 },      // متر/ثانیه
+    SPLASH_DURATION: 0.3,         // ثانیه
+    SPLASH_RADIUS: 0.1,
+    PUDDLE_FORM_TIME: 30,         // ثانیه برای تشکیل چاله
+    WETNESS_RATE: 0.1,            // نرخ خیسی در ثانیه
+    DRYING_RATE: 0.02,            // نرخ خشک شدن
+  },
+  
+  // تنظیمات برف
+  SNOW: {
+    MAX_FLAKES: 30000,
+    FLAKE_SIZE: { min: 0.01, max: 0.03 },
+    FLAKE_SPEED: { min: 0.5, max: 1.5 },
+    ACCUMULATION_RATE: 0.001,     // متر در ثانیه
+    MAX_ACCUMULATION: 0.3,        // حداکثر انباشت
+    MELT_RATE: 0.0005,
+    SWAY_AMPLITUDE: 0.5,          // نوسان جانبی
+    SWAY_FREQUENCY: 2.0,
+  },
+  
+  // تنظیمات طوفان
+  STORM: {
+    LIGHTNING_INTERVAL: [5, 20],  // ثانیه بین رعد و برق
+    LIGHTNING_DURATION: 0.2,
+    LIGHTNING_BRIGHTNESS: 5.0,
+    THUNDER_DELAY: [0.5, 3.0],    // تأخیر صدا بعد از نور
+    WIND_GUST_INTERVAL: [3, 8],
+    WIND_GUST_STRENGTH: 12.0,
+    RAIN_ANGLE: 30,               // درجه (باران مورب)
+  },
+  
+  // تنظیمات مه
+  FOG: {
+    DENSITY_MIN: 0.1,
+    DENSITY_MAX: 0.9,
+    HEIGHT_FALLOFF: 2.0,          // کاهش با ارتفاع
+    COLOR: [0.1, 0.1, 0.15],
+    MOVEMENT_SPEED: 0.5,
+  },
+  
+  // چرخه آب‌وهوا
+  CYCLE: {
+    MIN_DURATION: 120,            // حداقل مدت هر حالت (ثانیه)
+    MAX_DURATION: 600,            // حداکثر مدت
+    TRANSITION_TIME: 30,          // زمان انتقال بین حالت‌ها
+    NIGHT_BIAS: 0.7,              // احتمال بیشتر باران در شب
+  },
+  
+  // تأثیر بر گیم‌پلی
+  GAMEPLAY: {
+    SPEED_MULTIPLIER: {
+      CLEAR: 1.0,
+      RAIN_LIGHT: 0.9,
+      RAIN_HEAVY: 0.7,
+      STORM: 0.5,
+      SNOW_LIGHT: 0.8,
+      SNOW_HEAVY: 0.6,
+      BLIZZARD: 0.4,
+    },
+    VISIBILITY_MULTIPLIER: {
+      CLEAR: 1.0,
+      RAIN_LIGHT: 0.8,
+      RAIN_HEAVY: 0.6,
+      STORM: 0.4,
+      SNOW_LIGHT: 0.7,
+      SNOW_HEAVY: 0.5,
+      BLIZZARD: 0.3,
+    },
+    FLAG_WEIGHT_MULTIPLIER: {
+      DRY: 1.0,
+      WET: 1.5,
+      SOAKED: 2.0,
+    },
+  },
+};
+
+export default WEATHER_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر آب‌وهوا (src/weather/WeatherManager.ts)
+═══════════════════════════════════════════
+
+کلاس WeatherManager:
+
+وظیفه: مدیریت کل سیستم آب‌وهوا.
+
+ساختار:
+- weatherSystem: WeatherSystem
+- rainSystem: RainSystem
+- snowSystem: SnowSystem
+- stormSystem: StormSystem
+- fogSystem: FogSystem
+- windSystem: WindSystem
+- puddleSystem: PuddleSystem
+- wetSurfaces: WetSurfaces
+- currentState: WeatherState
+- targetState: WeatherState
+- transitionProgress: number
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - مقداردهی اولیه تمام زیرسیستم‌ها
+  - شروع با آب‌وهوای صاف
+- update(dt: number): void
+  - به‌روزرسانی چرخه آب‌وهوا
+  - به‌روزرسانی انتقال بین حالت‌ها
+  - به‌روزرسانی تمام زیرسیستم‌ها
+  - به‌روزرسانی تأثیرات بر گیم‌پلی
+- render(renderPass: GPURenderPassEncoder, camera: Camera): void
+  - رندر باران/برف
+  - رندر مه
+  - رندر رعد و برق
+  - رندر چاله‌ها
+- setWeather(type: WeatherType, immediate: boolean = false): void
+  - تغییر آب‌وهوا (با انتقال نرم یا فوری)
+- getCurrentWeather(): WeatherState
+- getWindStrength(): number
+- getWindDirection(): Vec3
+- getVisibility(): number
+- getMoraleEffect(): number
+- dispose(): void
+
+مدیریت چرخه:
+1. هر حالت آب‌وهوایی یک مدت تصادفی دارد
+2. بعد از اتمام، حالت بعدی انتخاب می‌شود
+3. انتقال نرم بین حالت‌ها (۳۰ ثانیه)
+4. احتمال تغییر بر اساس زمان شب
+
+═══════════════════════════════════════════
+بخش چهارم: وضعیت آب‌وهوا (src/weather/WeatherState.ts)
+═══════════════════════════════════════════
+
+کلاس WeatherState:
+
+ساختار:
+- type: WeatherType
+- intensity: number (0 تا 1)
+- windStrength: number
+- windDirection: Vec3
+- visibility: number
+- temperature: number
+- humidity: number
+- fogDensity: number
+- rainIntensity: number
+- snowIntensity: number
+- lightningActive: boolean
+- duration: number
+- elapsed: number
+
+متدها:
+- constructor(type: WeatherType, config: WeatherConfig)
+- update(dt: number): void
+- isTransitioning(): boolean
+- getTransitionProgress(): number
+- lerpTo(target: WeatherState, t: number): WeatherState
+  - ترکیب دو حالت برای انتقال نرم
+- clone(): WeatherState
+- getGameplayModifiers(): GameplayModifiers
+  - ضریب سرعت
+  - ضریب دید
+  - ضریب وزن پرچم
+
+═══════════════════════════════════════════
+بخش پنجم: سیستم باران (src/weather/RainSystem.ts)
+═══════════════════════════════════════════
+
+کلاس RainSystem:
+
+وظیفه: شبیه‌سازی باران با هزاران قطره.
+
+ساختار:
+- drops: RainDrops
+- splashes: RainSplash
+- intensity: number
+- angle: number (زاویه باران)
+- active: boolean
+
+کلاس RainDrops:
+- positions: Float32Array (x, y, z برای هر قطره)
+- velocities: Float32Array
+- sizes: Float32Array
+- lifetimes: Float32Array
+- count: number
+- maxCount: number
+
+متدها:
+- constructor(maxDrops: number)
+- init(): void
+  - تخصیص بافرها
+- update(dt: number, wind: Vec3): void
+  - به‌روزرسانی موقعیت قطرات
+  - اعمال جاذبه و باد
+  - بازیابی قطراتی که به زمین رسیده‌اند
+  - تولید قطرات جدید
+- spawnDrop(): void
+  - تولید یک قطره در موقعیت تصادفی بالای صحنه
+- recycleDrop(index: number): void
+  - بازیابی قطره (بازگشت به بالا)
+- getPositions(): Float32Array
+- getCount(): number
+- setIntensity(intensity: number): void
+  - تنظیم تعداد قطرات فعال
+- setAngle(angle: number): void
+  - تنظیم زاویه باران (برای طوفان)
+- dispose(): void
+
+الگوریتم باران:
+1. قطرات در یک حجم بالای دوربین تولید می‌شوند
+2. با سرعت ۸-۱۲ متر/ثانیه پایین می‌آیند
+3. باد آن‌ها را به سمت مورب می‌برد
+4. وقتی به زمین می‌رسند: splash و بازیابی
+5. فقط قطرات نزدیک دوربین رندر می‌شوند
+
+بهینه‌سازی:
+- فقط قطرات در شعاع ۵۰ متری دوربین
+- GPU Instancing برای رندر
+- Level of Detail: قطرات دور ساده‌تر
+
+═══════════════════════════════════════════
+بخش ششم: پاشش باران (src/weather/RainSplash.ts)
+═══════════════════════════════════════════
+
+کلاس RainSplash:
+
+وظیفه: شبیه‌سازی پاشش قطرات روی زمین.
+
+ساختار:
+- splashes: Splash[]
+- maxSplashes: number
+- activeCount: number
+
+کلاس Splash:
+- position: Vec3
+- age: number
+- maxAge: number
+- radius: number
+- intensity: number
+- active: boolean
+
+متدها:
+- constructor(maxSplashes: number)
+- update(dt: number): void
+  - به‌روزرسانی عمر پاشش‌ها
+  - حذف پاشش‌های تمام‌شده
+- addSplash(position: Vec3, intensity: number): void
+  - اضافه کردن پاشش جدید
+- getActiveSplashes(): Splash[]
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر حلقه‌های پاشش
+- dispose(): void
+
+ظاهر پاشش:
+- حلقه کوچک که بزرگ می‌شود
+- شفافیت کاهش می‌یابد
+- مدت ۰.۳ ثانیه
+- فقط روی سطوح افقی
+
+═══════════════════════════════════════════
+بخش هفتم: سیستم برف (src/weather/SnowSystem.ts)
+═══════════════════════════════════════════
+
+کلاس SnowSystem:
+
+وظیفه: شبیه‌سازی برف با دانه‌های متحرک.
+
+ساختار:
+- flakes: SnowFlakes
+- accumulation: SnowAccumulation
+- intensity: number
+- active: boolean
+
+کلاس SnowFlakes:
+- positions: Float32Array
+- velocities: Float32Array
+- sizes: Float32Array
+- rotations: Float32Array
+- swayPhases: Float32Array
+- count: number
+- maxCount: number
+
+متدها:
+- constructor(maxFlakes: number)
+- init(): void
+- update(dt: number, wind: Vec3): void
+  - حرکت آهسته دانه‌ها (۰.۵-۱.۵ متر/ثانیه)
+  - نوسان جانبی (سینوسی)
+  - چرخش دانه‌ها
+  - اعمال باد
+- spawnFlake(): void
+- recycleFlake(index: number): void
+- setIntensity(intensity: number): void
+- dispose(): void
+
+تفاوت با باران:
+- سرعت خیلی کمتر
+- نوسان جانبی (مثل پروانه)
+- چرخش
+- اندازه‌های متنوع‌تر
+- بدون پاشش (برف صدا ندارد)
+
+═══════════════════════════════════════════
+بخش هشتم: انباشت برف (src/weather/SnowAccumulation.ts)
+═══════════════════════════════════════════
+
+کلاس SnowAccumulation:
+
+وظیفه: شبیه‌سازی انباشت برف روی سطوح.
+
+ساختار:
+- heightMap: Float32Array (ارتفاع برف در هر نقطه)
+- resolution: number (وضوح نقشه)
+- worldSize: number
+- maxHeight: number
+
+متدها:
+- constructor(worldSize: number, resolution: number)
+- init(): void
+- update(dt: number, snowIntensity: number, wind: Vec3): void
+  - افزایش ارتفاع برف در نقاط
+  - باد برف را به سمت خاصی می‌برد
+  - ذوب تدریجی (اگر دما بالا باشد)
+- getHeight(position: Vec3): number
+  - ارتفاع برف در یک نقطه
+- addSnow(position: Vec3, amount: number): void
+- melt(dt: number): void
+- getSnowTexture(): Texture
+  - تولید تکسچر برای رندر
+- reset(): void
+- dispose(): void
+
+تأثیر بر گیم‌پلی:
+- اگر برف زیاد باشد: سرعت کاراکتر کم می‌شود
+- رد پای کاراکتر در برف
+- پرچم سنگین‌تر می‌شود
+
+═══════════════════════════════════════════
+بخش نهم: سیستم طوفان (src/weather/StormSystem.ts)
+═══════════════════════════════════════════
+
+کلاس StormSystem:
+
+وظیفه: مدیریت طوفان با رعد و برق و باد شدید.
+
+ساختار:
+- lightning: Lightning
+- thunder: Thunder
+- windGusts: WindGust[]
+- intensity: number
+- active: boolean
+
+متدها:
+- constructor(rainSystem: RainSystem, audioManager: AudioManager)
+- init(): void
+- update(dt: number): void
+  - مدیریت رعد و برق
+  - مدیریت وزش‌های باد
+  - به‌روزرسانی شدت طوفان
+- triggerLightning(): void
+  - تولید رعد و برق
+  - فلش نور
+  - صدای رعد (با تأخیر)
+- triggerWindGust(): void
+  - وزش ناگهانی باد
+  - تأثیر شدید بر پرچم
+- getLightningFlash(): number
+  - شدت فلش فعلی (۰ تا ۱)
+- isActive(): boolean
+- dispose(): void
+
+الگوریتم رعد و برق:
+1. هر ۵ تا ۲۰ ثانیه یک رعد و برق
+2. فلش نور: ۰.۲ ثانیه
+3. صدای رعد: ۰.۵ تا ۳ ثانیه بعد (بسته به فاصله)
+4. گاهی رعد و برق چندگانه (۲-۳ فلش متوالی)
+5. نور رعد و برق کل صحنه را روشن می‌کند
+
+═══════════════════════════════════════════
+بخش دهم: رعد و برق (src/weather/Lightning.ts)
+═══════════════════════════════════════════
+
+کلاس Lightning:
+
+وظیفه: تولید و رندر رعد و برق.
+
+ساختار:
+- bolts: LightningBolt[]
+- flashIntensity: number
+- flashColor: Vec3
+- active: boolean
+
+کلاس LightningBolt:
+- segments: Vec3[]
+- branchPoints: Vec3[]
+- age: number
+- maxAge: number
+- brightness: number
+
+متدها:
+- constructor()
+- generateBolt(start: Vec3, end: Vec3): LightningBolt
+  - تولید مسیر رعد و برق
+  - الگوریتم: نقطه میانی + انحراف تصادفی
+  - تکرار برای جزئیات بیشتر
+  - شاخه‌های فرعی
+- update(dt: number): void
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر خطوط روشن
+  - بلوم شدید
+  - فلش محیطی
+- getFlashIntensity(): number
+- dispose(): void
+
+الگوریتم تولید رعد و برق:
+1. نقطه شروع (آسمان) و پایان (زمین)
+2. نقطه میانی + انحراف تصادفی (±۱۰ متر)
+3. هر نیمه را دوباره تقسیم کن
+4. تکرار 6 تا 8 بار 
+5. در نقاط تصادفی، شاخه فرعی اضافه کن
+6. ضخامت خطوط: اصلی ۰.۵ متر، شاخه‌ها ۰.۲ متر
+
+
+═══════════════════════════════════════════
+بخش یازدهم: صدای رعد (src/weather/Thunder.ts)
+═══════════════════════════════════════════
+
+کلاس Thunder:
+
+وظیفه: تولید صدای رعد پروسیجرال.
+
+متدها:
+- constructor(audioCtx: AudioContext, output: AudioNode)
+- play(distance: number): void
+  - پخش صدای رعد
+  - تأخیر بر اساس فاصله
+  - شدت بر اساس فاصله
+- generateThunderSound(duration: number): AudioBuffer
+  - تولید صدای رعد:
+    1. نویز سفید
+    2. فیلتر پایین‌گذر (فرکانس ۱۰۰-۵۰۰ هرتز)
+    3. پاکت نمایی (شروع قوی، کاهش تدریجی)
+    4. چند لایه با فرکانس‌های مختلف
+    5. اکو و ریورب
+- playDistant(): void
+  - رعد دوردست (بم‌تر، آرام‌تر)
+- playClose(): void
+  - رعد نزدیک (ترسناک‌تر، بلندتر)
+- dispose(): void
+
+ویژگی‌های صدای رعد:
+- شروع ناگهانی (۰.۱ ثانیه)
+- غرش طولانی (۲-۵ ثانیه)
+- فرکانس‌های پایین (۵۰-۲۰۰ هرتز)
+- اکو و ریورب طبیعی
+- گاهی "ترق" اولیه (برق نزدیک)
+
+═══════════════════════════════════════════
+بخش دوازدهم: سیستم مه (src/weather/FogSystem.ts)
+═══════════════════════════════════════════
+
+کلاس FogSystem:
+
+وظیفه: شبیه‌سازی مه غلیظ.
+
+ساختار:
+- density: number
+- height: number
+- color: Vec3
+- movement: Vec3
+- active: boolean
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number, wind: Vec3): void
+  - حرکت مه با باد
+  - تغییر چگالی
+- setDensity(density: number): void
+- setHeight(height: number): void
+- getFogParams(): FogParameters
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر مه حجمی (ساده)
+  - یا رندر لایه‌ای (چند صفحه نیمه‌شفاف)
+- dispose(): void
+
+انواع مه:
+1. **مه سطحی**:
+   - فقط در سطح زمین
+   - ارتفاع ۱-۲ متر
+   - چگالی زیاد
+
+2. **مه کامل**:
+   - تمام صحنه
+   - کاهش دید شدید
+   - چگالی متوسط
+
+3. **مه متحرک**:
+   - تکه‌های مه که حرکت می‌کنند
+   - مانند ابرهای پایین
+   - بسیار سینمایی
+
+═══════════════════════════════════════════
+بخش سیزدهم: سیستم باد (src/weather/WindSystem.ts)
+═══════════════════════════════════════════
+
+کلاس WindSystem:
+
+وظیفه: مدیریت باد و تأثیر آن بر همه چیز.
+
+ساختار:
+- baseDirection: Vec3
+- baseStrength: number
+- gusts: WindGust[]
+- turbulence: number
+- currentTime: number
+
+کلاس WindGust:
+- startTime: number
+- duration: number
+- strength: number
+- direction: Vec3
+- active: boolean
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number): void
+  - به‌روزرسانی وزش‌ها
+  - محاسبه توربولانس
+  - تولید وزش جدید
+- getWindVector(position: Vec3): Vec3
+  - بردار باد در یک نقطه
+  - شامل وزش و توربولانس
+- getWindStrength(): number
+- getWindDirection(): Vec3
+- addGust(strength: number, duration: number): void
+- setBaseWind(direction: Vec3, strength: number): void
+- getEffectOnFlag(): number
+  - ضریب تأثیر بر پرچم
+- getEffectOnCharacter(): number
+  - ضریب تأثیر بر کاراکتر
+- dispose(): void
+
+تأثیر باد بر پرچم:
+- باد ملایم: موج‌خوردگی نرم
+- باد متوسط: تکان‌های قوی
+- باد شدید: پرچم تقریباً افقی
+- وزش ناگهانی: ضربه شدید به پرچم
+- طوفان: پرچم در خطر پاره شدن
+
+═══════════════════════════════════════════
+بخش چهاردهم: چاله‌های آب (src/weather/PuddleSystem.ts)
+═══════════════════════════════════════════
+
+کلاس PuddleSystem:
+
+وظیفه: شبیه‌سازی چاله‌های آب روی زمین.
+
+ساختار:
+- puddles: Puddle[]
+- maxPuddles: number
+- formationRate: number
+
+کلاس Puddle:
+- position: Vec3
+- radius: number
+- depth: number
+- age: number
+- active: boolean
+
+متدها:
+- constructor(maxPuddles: number)
+- init(): void
+- update(dt: number, rainIntensity: number): void
+  - تشکیل چاله‌های جدید در باران
+  - بزرگ شدن تدریجی
+  - تبخیر در هوای صاف
+- addPuddle(position: Vec3): void
+- getPuddles(): Puddle[]
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر چاله‌ها با بازتاب
+- dispose(): void
+
+ظاهر چاله:
+- دایره‌های نامنظم
+- بازتاب آسمان و نورها
+- موج‌های کوچک هنگام باران
+- شفافیت بر اساس عمق
+
+═══════════════════════════════════════════
+بخش پانزدهم: سطوح خیس (src/weather/WetSurfaces.ts)
+═══════════════════════════════════════════
+
+کلاس WetSurfaces:
+
+وظیفه: شبیه‌سازی خیسی سطوح.
+
+ساختار:
+- wetnessMap: Float32Array
+- resolution: number
+- worldSize: number
+
+متدها:
+- constructor(worldSize: number, resolution: number)
+- init(): void
+- update(dt: number, rainIntensity: number, temperature: number): void
+  - افزایش خیسی در باران
+  - خشک شدن تدریجی
+  - تأثیر دما
+- getWetness(position: Vec3): number
+  - میزان خیسی در یک نقطه (۰ تا ۱)
+- setWetness(position: Vec3, value: number): void
+- getWetnessTexture(): Texture
+  - تکسچر برای شیدر
+- reset(): void
+- dispose(): void
+
+تأثیر خیسی:
+- بازتاب بیشتر
+- رنگ تیره‌تر
+- لغزندگی (در آینده)
+- صدای قدم متفاوت
+
+═══════════════════════════════════════════
+بخش شانزدهم: چرخه آب‌وهوا (src/weather/WeatherCycle.ts)
+═══════════════════════════════════════════
+
+کلاس WeatherCycle:
+
+وظیفه: مدیریت چرخه طبیعی آب‌وهوا.
+
+ساختار:
+- currentType: WeatherType
+- nextType: WeatherType
+- duration: number
+- elapsed: number
+- transitionProgress: number
+- history: WeatherType[]
+
+متدها:
+- constructor()
+- init(): void
+  - شروع با آب‌وهوای صاف
+- update(dt: number): void
+  - بررسی اتمام مدت
+  - انتخاب حالت بعدی
+  - مدیریت انتقال
+- getNextWeather(): WeatherType
+  - انتخاب تصادفی با وزن‌دهی
+- getTransitionProgress(): number
+- getCurrentType(): WeatherType
+- getRemainingTime(): number
+- forceWeather(type: WeatherType): void
+  - تغییر اجباری (برای تست یا رویداد)
+- dispose(): void
+
+الگوریتم انتخاب حالت بعدی:
+
+اگر صاف:
+۴۰٪ صاف
+۳۰٪ ابری
+۲۰٪ باران ملایم
+۱۰٪ مه
+اگر باران ملایم:
+۳۰٪ باران ملایم
+۳۰٪ باران شدید
+۲۰٪ صاف
+۱۰٪ طوفان
+۱۰٪ ابری
+اگر طوفان:
+۴۰٪ باران شدید
+۳۰٪ باران ملایم
+۲۰٪ صاف
+۱۰٪ طوفان
+
+
+═══════════════════════════════════════════
+بخش هفدهم: شیدرهای باران
+═══════════════════════════════════════════
+
+فایل rain.vert.wgsl:
+- ورودی: موقعیت قطره، اندازه، سرعت
+- Uniform: مدل، دید، تصویر
+- Uniform: زمان، جهت باد
+- محاسبه موقعیت بر اساس زمان
+- خروجی: موقعیت، اندازه، عمق
+
+فایل rain.frag.wgsl:
+- رندر قطره به صورت خط کوچک
+- رنگ: سفید-آبی کم‌رنگ
+- شفافیت بر اساس سرعت
+- کشیدگی بر اساس سرعت
+- بلوم ملایم
+
+فایل rain_splash.vert.wgsl / rain_splash.frag.wgsl:
+- رندر حلقه پاشش
+- انیمیشن بزرگ شدن
+- کاهش شفافیت
+- رنگ: سفید کم‌رنگ
+
+═══════════════════════════════════════════
+بخش هجدهم: شیدرهای برف
+═══════════════════════════════════════════
+
+فایل snow.vert.wgsl:
+- ورودی: موقعیت دانه، اندازه، فاز نوسان
+- Uniform: زمان، باد
+- محاسبه نوسان جانبی
+- چرخش دانه
+- خروجی: موقعیت، اندازه، عمق
+
+فایل snow.frag.wgsl:
+- رندر دانه به صورت دایره کوچک
+- رنگ: سفید
+- شفافیت بر اساس اندازه
+- بلوم ملایم
+- بدون سایه
+
+═══════════════════════════════════════════
+بخش نوزدهم: شیدرهای رعد و برق
+═══════════════════════════════════════════
+
+فایل lightning.vert.wgsl:
+- ورودی: نقاط مسیر رعد و برق
+- Uniform: مدل، دید، تصویر
+- Uniform: شدت فلش
+- خروجی: موقعیت، شدت
+
+فایل lightning.frag.wgsl:
+- رنگ: سفید-آبی
+- شدت بسیار بالا (برای بلوم)
+- درخشش اطراف خط
+- محو شدن با زمان
+
+═══════════════════════════════════════════
+بخش بیستم: شیدرهای مه
+═══════════════════════════════════════════
+
+فایل fog_volume.vert.wgsl:
+- ساخت مکعب حجمی
+- ماتریس‌های استاندارد
+
+فایل fog_volume.frag.wgsl:
+- محاسبه چگالی مه بر اساس فاصله
+- کاهش با ارتفاع
+- رنگ مه
+- ترکیب با رنگ صحنه
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: شیدرهای سطوح خیس
+═══════════════════════════════════════════
+
+فایل wet_surface.frag.wgsl:
+- نمونه‌برداری از تکسچر پایه
+- نمونه‌برداری از نقشه خیسی
+- افزایش بازتاب بر اساس خیسی
+- تیره‌تر شدن رنگ
+- افزایش براقیت
+
+فایل puddle.frag.wgsl:
+- بازتاب آسمان
+- بازتاب نورها
+- موج‌های کوچک
+- شفافیت بر اساس عمق
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: صداهای آب‌وهوا
+═══════════════════════════════════════════
+
+فایل RainSound.ts:
+- صدای باران پروسیجرال
+- نویز سفید فیلترشده
+- شدت بر اساس شدت باران
+- فرکانس‌های مختلف برای قطرات
+
+فایل ThunderSound.ts:
+- صدای رعد پروسیجرال
+- نویز بم با پاکت نمایی
+- اکو و ریورب
+- تأخیر بر اساس فاصله
+
+فایل WindStormSound.ts:
+- صدای باد شدید
+- نویز فیلترشده با فرکانس متغیر
+- وزش‌های ناگهانی
+- صدای سوت در طوفان
+
+فایل SnowSound.ts:
+- صدای برف (بسیار ملایم)
+- سکوت نسبی
+- صدای خفیف باد
+- صدای قدم در برف (برای کاراکتر)
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: تأثیر بر گیم‌پلی
+═══════════════════════════════════════════
+
+کلاس WeatherEffects:
+
+وظیفه: اعمال تأثیرات آب‌وهوا بر گیم‌پلی.
+
+متدها:
+- constructor(weatherManager: WeatherManager)
+- update(dt: number): void
+- getSpeedMultiplier(): number
+  - ضریب سرعت کاراکتر
+- getVisibilityMultiplier(): number
+  - ضریب دید دوربین
+- getFlagWeightMultiplier(): number
+  - ضریب وزن پرچم
+- getMoraleEffect(): number
+  - اثر بر روحیه جمعیت
+- getCrowdBehaviorModifier(): CrowdBehaviorModifier
+  - تغییر رفتار جمعیت
+- applyToCharacter(character: Character): void
+  - اعمال تأثیر بر کاراکتر
+- applyToFlag(flag: Flag): void
+  - اعمال تأثیر بر پرچم
+- applyToCrowd(crowdManager: CrowdManager): void
+  - اعمال تأثیر بر جمعیت
+
+تأثیرات:
+
+1. **بر کاراکتر**:
+   - سرعت کمتر در باران شدید
+   - لغزش در سطوح خیس
+   - دید محدود در مه
+   - خستگی بیشتر در طوفان
+
+2. **بر پرچم**:
+   - وزن بیشتر در باران (پارچه خیس)
+   - تکان شدید در طوفان
+   - خطر پاره شدن در باد شدید
+   - سنگینی در برف
+
+3. **بر جمعیت**:
+   - روحیه کمتر در باران
+   - پراکنده شدن در طوفان
+   - تجمع در باران (نماد مقاومت)
+   - کاهش تعداد در کولاک
+
+4. **بر صدا**:
+   - صدای باران
+   - صدای رعد
+   - صدای باد
+   - خفه شدن صداهای دیگر
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن weatherManager: WeatherManager
+   - در init(): مقداردهی اولیه
+   - در update(): weatherManager.update()
+   - در render(): weatherManager.render()
+
+2. در src/main.ts:
+   - ساخت WeatherManager
+   - شروع با آب‌وهوای صاف
+   - اضافه کردن کنترل‌های جدید:
+     - F5: تغییر آب‌وهوا (چرخه)
+     - F6: باران شدید
+     - F7: طوفان
+     - F8: برف
+     - F9: مه
+
+3. در src/physics/ClothSimulation.ts:
+   - اضافه کردن متد setWindStrength(strength: number)
+   - اضافه کردن متد setWetness(wetness: number)
+   - تأثیر خیسی بر وزن پارچه
+   - تأثیر باد شدید بر پارچه
+
+4. در src/entities/Flag.ts:
+   - اضافه کردن فیلد wetness: number
+   - به‌روزرسانی خیسی در باران
+   - تأثیر خیسی بر فیزیک
+   - تغییر رنگ (تیره‌تر در خیسی)
+
+5. در src/crowd/CrowdManager.ts:
+   - اضافه کردن متد applyWeatherEffect()
+   - تغییر رفتار جمعیت در باران
+   - کاهش روحیه در طوفان
+
+6. در src/audio/AudioManager.ts:
+   - اضافه کردن صداهای آب‌وهوا
+   - تنظیم شدت بر اساس وضعیت
+   - ترکیب با صداهای دیگر
+
+7. در src/renderer/WebGPURenderer.ts:
+   - اضافه کردن pipeline جدید برای باران
+   - اضافه کردن pipeline جدید برای برف
+   - اضافه کردن پس‌پردازش برای رعد و برق
+   - تنظیم مه بر اساس آب‌وهوا
+
+8. در src/ui/HUD.ts:
+   - نمایش وضعیت آب‌وهوا
+   - آیکون باران/برف/طوفان
+   - دما و شدت باد
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. استفاده از GPU Instancing برای قطرات باران و دانه‌های برف
+2. حداکثر ۵۰,۰۰۰ قطره باران و ۳۰,۰۰۰ دانه برف
+3. فقط ذرات نزدیک دوربین رندر شوند
+4. بهینه‌سازی با Frustum Culling
+5. Object Pooling برای ذرات
+6. به‌روزرسانی فیزیک با فریم‌ریت ثابت
+7. انتقال نرم بین حالت‌های آب‌وهوا
+8. ذخیره وضعیت آب‌وهوا در save game
+9. بدون "any" و "@ts-ignore"
+10. تایپ‌های کامل TypeScript
+11. هر فایل حداکثر ۵۰۰ خط
+12. کامنت‌ها به فارسی
+13. عملکرد: ۶۰ فریم در باران ملایم، ۳۰ فریم در طوفان
+14. صداها پروسیجرال تولید شوند (بدون فایل خارجی)
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. بازی با آب‌وهوای صاف شروع شود
+3. بعد از چند دقیقه، باران شروع شود:
+   - قطرات باران از آسمان بیایند
+   - صدای باران شنیده شود
+   - سطوح خیس شوند
+   - چاله‌های آب تشکیل شوند
+4. با F7: طوفان شروع شود:
+   - باران شدید و مورب
+   - رعد و برق با فلش نور
+   - صدای رعد با تأخیر
+   - باد شدید
+   - پرچم به شدت تکان بخورد
+   - دید محدود شود
+5. با F8: برف شروع شود:
+   - دانه‌های برف آرام بیایند
+   - نوسان جانبی داشته باشند
+   - روی زمین انباشته شوند
+   - صدا خفه شود
+6. با F9: مه بیاید:
+   - دید محدود شود
+   - نورها هاله داشته باشند
+   - حس مرموز ایجاد شود
+7. آب‌وهوا بر گیم‌پلی اثر بگذارد:
+   - سرعت کاراکتر در طوفان کم شود
+   - پرچم در باران سنگین‌تر شود
+   - روحیه جمعیت در طوفان کم شود
+8. چرخه آب‌وهوا خودکار کار کند
+9. انتقال بین حالت‌ها نرم باشد
+10. همه چیز روان با ۳۰+ فریم
+11. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

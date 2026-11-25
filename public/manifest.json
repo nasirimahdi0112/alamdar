@@ -1,0 +1,20 @@
+{
+  "name": "علم‌دار | ۲۰۰ شب حماسه",
+  "short_name": "علم‌دار",
+  "description": "بازی سه‌بعدی تحت وب علم‌دار با شبیه‌سازی واقعی فیزیک پارچه و رندر شبانه",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0a0a14",
+  "theme_color": "#0a0a14",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

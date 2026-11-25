@@ -1,0 +1,237 @@
+/* استایل‌های رابط کاربری سیستم جمعیت: شمارنده جمعیت، نوار روحیه ملی، شعار جمعی و رویدادها */
+
+.crowd-counter-card {
+  position: fixed;
+  top: 158px;
+  right: 22px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 196px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  direction: rtl;
+  pointer-events: none;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease, transform 0.2s ease;
+}
+
+.crowd-counter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.crowd-counter-value {
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.crowd-counter-sub {
+  font-size: 0.72rem;
+  color: rgba(203, 213, 225, 0.8);
+}
+
+.crowd-counter-badge {
+  font-size: 0.66rem;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(249, 115, 22, 0.24);
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  color: #fdba74;
+}
+
+.crowd-counter-card.tier-low .crowd-counter-value {
+  color: #f8fafc;
+}
+
+.crowd-counter-card.tier-green {
+  border-color: rgba(52, 211, 153, 0.45);
+}
+.crowd-counter-card.tier-green .crowd-counter-value {
+  color: #6ee7b7;
+}
+
+.crowd-counter-card.tier-blue {
+  border-color: rgba(96, 165, 250, 0.52);
+  box-shadow: 0 0 18px rgba(59, 130, 246, 0.18);
+}
+.crowd-counter-card.tier-blue .crowd-counter-value {
+  color: #93c5fd;
+}
+
+.crowd-counter-card.tier-gold {
+  border-color: rgba(250, 204, 21, 0.68);
+  box-shadow: 0 0 24px rgba(250, 204, 21, 0.28);
+}
+.crowd-counter-card.tier-gold .crowd-counter-value {
+  color: #fde047;
+}
+
+.crowd-counter-card.pulse-up {
+  animation: crowdPopUp 0.35s ease;
+}
+.crowd-counter-card.pulse-down {
+  animation: crowdPopDown 0.35s ease;
+}
+
+@keyframes crowdPopUp {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes crowdPopDown {
+  0% { transform: scale(1); }
+  50% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+/* نوار روحیه ملی در گوشه بالا-چپ (زیر FPS) */
+.morale-meter-wrap {
+  position: fixed;
+  top: 64px;
+  left: 22px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 236px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  direction: rtl;
+  pointer-events: none;
+  transition: border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.morale-meter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+}
+
+.morale-meter-title {
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.morale-meter-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.morale-meter-level {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.16);
+}
+
+.morale-meter-value {
+  font-weight: 700;
+}
+
+.morale-meter-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.morale-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease, background 0.35s ease;
+}
+
+.morale-low .morale-meter-fill {
+  background: linear-gradient(90deg, #dc2626, #f87171);
+}
+.morale-low .morale-meter-value {
+  color: #fca5a5;
+}
+
+.morale-medium .morale-meter-fill {
+  background: linear-gradient(90deg, #d97706, #facc15);
+}
+.morale-medium .morale-meter-value {
+  color: #fde047;
+}
+
+.morale-high .morale-meter-fill {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+.morale-high .morale-meter-value {
+  color: #86efac;
+}
+
+.morale-epic {
+  border-color: rgba(250, 204, 21, 0.75);
+  box-shadow: 0 0 26px rgba(250, 204, 21, 0.34);
+  animation: moraleEpicPulse 1.5s infinite ease-in-out;
+}
+.morale-epic .morale-meter-fill {
+  background: linear-gradient(90deg, #eab308, #fef08a, #f59e0b);
+  box-shadow: 0 0 12px rgba(254, 240, 138, 0.85);
+}
+.morale-epic .morale-meter-value,
+.morale-epic .morale-meter-level {
+  color: #fef08a;
+}
+
+@keyframes moraleEpicPulse {
+  0%, 100% { box-shadow: 0 0 18px rgba(250, 204, 21, 0.28); }
+  50% { box-shadow: 0 0 32px rgba(250, 204, 21, 0.56); }
+}
+
+.crowd-chant-banner {
+  margin-top: 2px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: #dcfce7;
+}
+
+.crowd-chant-text {
+  font-weight: 700;
+}
+
+.crowd-chant-meta {
+  font-size: 0.7rem;
+  color: #86efac;
+  white-space: nowrap;
+}
+
+.crowd-event-badge {
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(234, 179, 8, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  font-size: 0.74rem;
+  color: #fef08a;
+  text-align: center;
+}
+
+.hidden {
+  display: none !important;
+}

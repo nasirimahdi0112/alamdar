@@ -1,0 +1,1549 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ تا ۷ (رندر، صوتی، محیط شهری، کاراکتر، جمعیت، دیالوگ، آب‌وهوا) ساخته شده‌اند.
+اکنون فاز ۸ را اضافه کن: سیستم مأموریت کامل با مأموریت‌های اصلی و فرعی،
+سیستم پیشرفت، جوایز، و مأموریت‌های پویا بر اساس وضعیت جمعیت و داستان.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── mission/
+│   ├── MissionManager.ts
+│   ├── MissionSystem.ts
+│   ├── Mission.ts
+│   ├── MissionObjective.ts
+│   ├── MissionTracker.ts
+│   ├── MissionReward.ts
+│   ├── MissionChain.ts
+│   ├── MissionCondition.ts
+│   ├── MissionEvent.ts
+│   ├── MissionState.ts
+│   ├── MissionGenerator.ts
+│   ├── DynamicMission.ts
+│   ├── SideMission.ts
+│   ├── MissionUI.ts
+│   ├── MissionLog.ts
+│   └── types.ts
+├── mission/content/
+│   ├── MainMissions.ts
+│   ├── SideMissions.ts
+│   ├── DynamicMissions.ts
+│   ├── EpisodeMissions.ts
+│   ├── CharacterMissions.ts
+│   ├── CrowdMissions.ts
+│   ├── ExplorationMissions.ts
+│   ├── CollectionMissions.ts
+│   ├── ChallengeMissions.ts
+│   └── HiddenMissions.ts
+├── progression/
+│   ├── ProgressionManager.ts
+│   ├── ExperienceSystem.ts
+│   ├── AchievementSystem.ts
+│   ├── UnlockSystem.ts
+│   ├── StatTracker.ts
+│   ├── PlayTimeTracker.ts
+│   ├── CompletionTracker.ts
+│   └── types.ts
+├── ui/
+│   ├── MissionHUD.ts
+│   ├── MissionListUI.ts
+│   ├── MissionDetailUI.ts
+│   ├── ObjectiveTracker.ts
+│   ├── RewardPopup.ts
+│   ├── AchievementPopup.ts
+│   ├── ProgressionBar.ts
+│   └── MissionMap.ts
+├── config/
+│   └── missionConfig.ts
+└── audio/
+    └── MissionAudio.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی مأموریت (src/config/missionConfig.ts)
+═══════════════════════════════════════════
+
+const MISSION_CONFIG = {
+  // انواع مأموریت
+  TYPES: {
+    MAIN: {
+      name: 'اصلی',
+      color: '#FFD700',
+      icon: 'star',
+      priority: 1,
+      canFail: false,
+    },
+    SIDE: {
+      name: 'فرعی',
+      color: '#4FC3F7',
+      icon: 'circle',
+      priority: 2,
+      canFail: true,
+    },
+    DYNAMIC: {
+      name: 'پویا',
+      color: '#81C784',
+      icon: 'bolt',
+      priority: 3,
+      canFail: true,
+      timeLimited: true,
+    },
+    HIDDEN: {
+      name: 'مخفی',
+      color: '#CE93D8',
+      icon: 'eye',
+      priority: 4,
+      canFail: false,
+      secret: true,
+    },
+    CHALLENGE: {
+      name: 'چالشی',
+      color: '#FF8A65',
+      icon: 'trophy',
+      priority: 5,
+      canFail: true,
+      repeatable: true,
+    },
+    COLLECTION: {
+      name: 'جمع‌آوری',
+      color: '#A1887F',
+      icon: 'box',
+      priority: 6,
+      canFail: false,
+    },
+  },
+  
+  // انواع هدف
+  OBJECTIVES: {
+    REACH_LOCATION: {
+      name: 'رسیدن به مکان',
+      icon: 'map_pin',
+    },
+    CARRY_FLAG: {
+      name: 'حمل پرچم',
+      icon: 'flag',
+    },
+    GATHER_CROWD: {
+      name: 'جمع کردن جمعیت',
+      icon: 'people',
+    },
+    TALK_TO: {
+      name: 'صحبت با شخصیت',
+      icon: 'chat',
+    },
+    SURVIVE: {
+      name: 'بقا',
+      icon: 'shield',
+    },
+    PROTECT: {
+      name: 'محافظت',
+      icon: 'heart',
+    },
+    COLLECT: {
+      name: 'جمع‌آوری آیتم',
+      icon: 'gem',
+    },
+    CHANT: {
+      name: 'شعار دادن',
+      icon: 'megaphone',
+    },
+    EXPLORE: {
+      name: 'اکتشاف',
+      icon: 'compass',
+    },
+    ESCORT: {
+      name: 'اسکورت',
+      icon: 'walk',
+    },
+    DEFEND: {
+      name: 'دفاع',
+      icon: 'wall',
+    },
+    DELIVER: {
+      name: 'رساندن',
+      icon: 'package',
+    },
+  },
+  
+  // تنظیمات پیشرفت
+  PROGRESSION: {
+    XP_PER_LEVEL: 100,
+    MAX_LEVEL: 50,
+    XP_MULTIPLIERS: {
+      MAIN: 2.0,
+      SIDE: 1.0,
+      DYNAMIC: 0.5,
+      HIDDEN: 3.0,
+      CHALLENGE: 1.5,
+      COLLECTION: 0.8,
+    },
+  },
+  
+  // تنظیمات جمع‌آوری
+  COLLECTION: {
+    TOTAL_FLAGS: 20,
+    TOTAL_STORIES: 50,
+    TOTAL_LOCATIONS: 30,
+    TOTAL_NPCS: 40,
+    TOTAL_PHOTOS: 15,
+  },
+  
+  // تنظیمات چالش
+  CHALLENGE: {
+    DAILY_LIMIT: 3,
+    WEEKLY_LIMIT: 7,
+    DIFFICULTY_LEVELS: ['easy', 'medium', 'hard', 'epic'],
+  },
+  
+  // جوایز
+  REWARDS: {
+    TYPES: ['xp', 'item', 'unlock', 'relationship', 'morale', 'cosmetic'],
+    RARITY_LEVELS: ['common', 'rare', 'epic', 'legendary'],
+  },
+};
+
+export default MISSION_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر مأموریت (src/mission/MissionManager.ts)
+═══════════════════════════════════════════
+
+کلاس MissionManager:
+
+وظیفه: مدیریت کل سیستم مأموریت‌ها.
+
+ساختار:
+- missionSystem: MissionSystem
+- tracker: MissionTracker
+- generator: MissionGenerator
+- progressionManager: ProgressionManager
+- ui: MissionUI
+- activeMissions: Mission[]
+- completedMissions: Set<string>
+- failedMissions: Set<string>
+- availableMissions: Mission[]
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - بارگذاری تمام مأموریت‌ها
+  - مقداردهی اولیه سیستم پیشرفت
+  - فعال کردن مأموریت‌های اولیه
+- update(dt: number): void
+  - به‌روزرسانی مأموریت‌های فعال
+  - بررسی شرایط مأموریت‌های پویا
+  - به‌روزرسانی رابط کاربری
+- startMission(missionId: string): void
+  - شروع مأموریت
+  - فعال کردن اهداف
+  - نمایش در HUD
+- completeMission(missionId: string): void
+  - تکمیل مأموریت
+  - اعطای جوایز
+  - باز کردن مأموریت‌های بعدی
+  - ثبت در تاریخچه
+- failMission(missionId: string): void
+  - شکست مأموریت
+  - اعمال جریمه (در صورت وجود)
+  - امکان تلاش مجدد
+- abandonMission(missionId: string): void
+  - رها کردن مأموریت (فقط فرعی)
+- getActiveMissions(): Mission[]
+- getAvailableMissions(): Mission[]
+- getCompletedMissions(): Mission[]
+- getMissionById(id: string): Mission | null
+- trackObjective(missionId: string, objectiveId: string, progress: number): void
+  - به‌روزرسانی پیشرفت یک هدف
+- checkMissionCompletion(missionId: string): boolean
+  - بررسی تکمیل تمام اهداف
+- dispose(): void
+
+مدیریت چرخه حیات مأموریت:
+1. در دسترس (Available): بازیکن می‌تواند شروع کند
+2. فعال (Active): در حال انجام
+3. تکمیل‌شده (Completed): با موفقیت تمام شد
+4. شکست‌خورده (Failed): شرایط شکست برآورده شد
+5. رهاشده (Abandoned): بازیکن رها کرد
+6. قفل (Locked): پیش‌نیازها برآورده نشده
+
+═══════════════════════════════════════════
+بخش چهارم: سیستم مأموریت (src/mission/MissionSystem.ts)
+═══════════════════════════════════════════
+
+کلاس MissionSystem:
+
+وظیفه: منطق اصلی مأموریت‌ها.
+
+ساختار:
+- missions: Map<string, Mission>
+- objectiveHandlers: Map<ObjectiveType, ObjectiveHandler>
+- eventListeners: Map<MissionEvent, Function[]>
+
+متدها:
+- constructor()
+- registerMission(mission: Mission): void
+- unregisterMission(missionId: string): void
+- getMission(id: string): Mission | null
+- getMissionsByType(type: MissionType): Mission[]
+- getMissionsByEpisode(episode: number): Mission[]
+- activateMission(mission: Mission): void
+- deactivateMission(mission: Mission): void
+- updateObjectiveProgress(mission: Mission, objectiveId: string, value: number): void
+- checkObjectiveCompletion(objective: MissionObjective): boolean
+- triggerMissionEvent(event: MissionEvent): void
+- onMissionEvent(event: MissionEvent, callback: Function): void
+- offMissionEvent(event: MissionEvent, callback: Function): void
+- save(): void
+- load(): void
+
+سیستم رویدادها:
+- MISSION_STARTED: مأموریت شروع شد
+- MISSION_COMPLETED: مأموریت تکمیل شد
+- MISSION_FAILED: مأموریت شکست خورد
+- OBJECTIVE_COMPLETED: یک هدف تکمیل شد
+- OBJECTIVE_UPDATED: پیشرفت هدف به‌روز شد
+- NEW_MISSION_AVAILABLE: مأموریت جدید در دسترس
+- MISSION_CHAIN_COMPLETED: زنجیره مأموریت تکمیل شد
+
+═══════════════════════════════════════════
+بخش پنجم: کلاس مأموریت (src/mission/Mission.ts)
+═══════════════════════════════════════════
+
+کلاس Mission:
+
+ساختار:
+- id: string
+- title: string
+- description: string
+- type: MissionType
+- episode: number
+- act: number
+- objectives: MissionObjective[]
+- rewards: MissionReward[]
+- prerequisites: string[] (مأموریت‌های پیش‌نیاز)
+- unlocks: string[] (مأموریت‌هایی که باز می‌شوند)
+- timeLimit: number | null (ثانیه)
+- canFail: boolean
+- failConditions: MissionCondition[]
+- isRepeatable: boolean
+- isHidden: boolean
+- tags: string[]
+- state: MissionState
+- progress: number (0-1)
+- giver: CharacterId | null
+- location: Vec3 | null
+
+متدها:
+- constructor(config: MissionConfig)
+- start(): void
+  - فعال کردن اهداف
+  - شروع تایمر (در صورت وجود)
+- update(dt: number): void
+  - به‌روزرسانی اهداف
+  - بررسی شرایط شکست
+  - بررسی محدودیت زمانی
+- complete(): void
+  - تکمیل مأموریت
+  - محاسبه جوایز
+- fail(reason: string): void
+  - شکست مأموریت
+- isComplete(): boolean
+  - آیا همه اهداف تکمیل شده‌اند؟
+- isFailed(): boolean
+- getProgress(): number
+  - درصد پیشرفت کلی
+- getActiveObjectives(): MissionObjective[]
+- getCompletedObjectives(): MissionObjective[]
+- getRemainingTime(): number | null
+- getRewardSummary(): string
+- canStart(state: StoryState): boolean
+  - بررسی پیش‌نیازها
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش ششم: هدف مأموریت (src/mission/MissionObjective.ts)
+═══════════════════════════════════════════
+
+کلاس MissionObjective:
+
+ساختار:
+- id: string
+- type: ObjectiveType
+- description: string
+- targetValue: number
+- currentValue: number
+- isOptional: boolean
+- isHidden: boolean
+- location: Vec3 | null
+- targetEntity: string | null
+- conditions: MissionCondition[]
+- isComplete: boolean
+- order: number (ترتیب نمایش)
+
+متدها:
+- constructor(config: ObjectiveConfig)
+- update(progress: number): void
+  - به‌روزرسانی پیشرفت
+  - بررسی تکمیل
+- isComplete(): boolean
+- getProgress(): number (0-1)
+- getProgressText(): string
+  - مثلاً: "۳ از ۵ نفر"
+- reset(): void
+- getMarkerPosition(): Vec3 | null
+  - موقعیت نشانگر روی نقشه
+- dispose(): void
+
+انواع اهداف و منطق هرکدام:
+
+1. **REACH_LOCATION**:
+   - بررسی فاصله بازیکن تا هدف
+   - شعاع موفقیت: ۵ متر
+   - نمایش نشانگر روی نقشه
+
+2. **CARRY_FLAG**:
+   - بررسی وضعیت پرچم
+   - مدت زمان حمل
+   - مقصد مشخص
+
+3. **GATHER_CROWD**:
+   - بررسی تعداد جمعیت در شعاع
+   - حداقل تعداد مشخص
+   - مدت زمان نگهداری
+
+4. **TALK_TO**:
+   - شروع دیالوگ با شخصیت
+   - تکمیل دیالوگ
+   - ممکن است انتخاب خاص لازم باشد
+
+5. **SURVIVE**:
+   - زنده ماندن برای مدت مشخص
+   - عدم شکست در شرایط خاص
+
+6. **PROTECT**:
+   - محافظت از یک شخصیت یا شیء
+   - عدم آسیب دیدن هدف
+
+7. **COLLECT**:
+   - جمع‌آوری تعداد مشخصی آیتم
+   - آیتم‌ها در نقاط مختلف
+
+8. **CHANT**:
+   - شروع و ادامه شعار جمعی
+   - حداقل تعداد شرکت‌کنندگان
+   - مدت زمان شعار
+
+9. **EXPLORE**:
+   - بازدید از نقاط مشخص
+   - کشف مناطق جدید
+
+10. **ESCORT**:
+    - همراهی یک شخصیت به مقصد
+    - محافظت در مسیر
+
+11. **DEFEND**:
+    - دفاع از یک منطقه
+    - جلوگیری از ورود دشمنان (در آینده)
+
+12. **DELIVER**:
+    - رساندن یک آیتم به شخصیت
+    - ممکن است محدودیت زمانی داشته باشد
+
+═══════════════════════════════════════════
+بخش هفتم: ردیاب مأموریت (src/mission/MissionTracker.ts)
+═══════════════════════════════════════════
+
+کلاس MissionTracker:
+
+وظیفه: ردیابی پیشرفت تمام مأموریت‌ها.
+
+ساختار:
+- activeTracking: Map<string, ObjectiveProgress>
+- completedObjectives: Set<string>
+- totalObjectivesCompleted: number
+- totalMissionsCompleted: number
+- history: MissionHistoryEntry[]
+
+متدها:
+- constructor()
+- trackObjective(missionId: string, objectiveId: string): void
+  - شروع ردیابی یک هدف
+- updateProgress(objectiveId: string, value: number): void
+  - به‌روزرسانی پیشرفت
+- completeObjective(objectiveId: string): void
+  - تکمیل هدف
+- getProgress(objectiveId: string): number
+- isObjectiveComplete(objectiveId: string): boolean
+- getTrackedObjectives(): ObjectiveProgress[]
+- getMissionProgress(missionId: string): number
+- getTotalCompletion(): number
+  - درصد تکمیل کل بازی
+- getHistory(): MissionHistoryEntry[]
+- save(): void
+- load(): void
+
+کلاس ObjectiveProgress:
+- objectiveId: string
+- missionId: string
+- currentValue: number
+- targetValue: number
+- isComplete: boolean
+- lastUpdateTime: number
+
+═══════════════════════════════════════════
+بخش هشتم: جوایز مأموریت (src/mission/MissionReward.ts)
+═══════════════════════════════════════════
+
+کلاس MissionReward:
+
+ساختار:
+- id: string
+- type: RewardType
+- amount: number
+- itemId: string | null
+- description: string
+- rarity: RarityLevel
+- isBonus: boolean
+
+متدها:
+- constructor(config: RewardConfig)
+- apply(state: StoryState): void
+  - اعمال جایزه بر وضعیت بازی
+- getDescription(): string
+- getIcon(): string
+- dispose(): void
+
+انواع جوایز:
+
+1. **XP**:
+   - امتیاز تجربه
+   - افزایش سطح
+
+2. **ITEM**:
+   - آیتم خاص
+   - مثلاً: پرچم ویژه، لباس، ابزار
+
+3. **UNLOCK**:
+   - باز کردن محتوای جدید
+   - مثلاً: منطقه جدید، دیالوگ جدید
+
+4. **RELATIONSHIP**:
+   - افزایش رابطه با شخصیت
+   - مثلاً: +۱۰ رابطه با حاج‌رضا
+
+5. **MORALE**:
+   - افزایش روحیه جمعی
+   - مثلاً: +۱۵ روحیه
+
+6. **COSMETIC**:
+   - آیتم ظاهری
+   - مثلاً: رنگ پرچم، لباس کاراکتر
+
+سطوح نادر:
+- **Common** (سفید): جوایز معمولی
+- **Rare** (آبی): جوایز کمیاب
+- **Epic** (بنفش): جوایز حماسی
+- **Legendary** (طلایی): جوایز افسانه‌ای
+
+═══════════════════════════════════════════
+بخش نهم: زنجیره مأموریت (src/mission/MissionChain.ts)
+═══════════════════════════════════════════
+
+کلاس MissionChain:
+
+وظیفه: مدیریت زنجیره‌های مأموریت.
+
+ساختار:
+- id: string
+- name: string
+- missions: string[] (لیست مأموریت‌ها به ترتیب)
+- currentMissionIndex: number
+- isComplete: boolean
+- rewards: MissionReward[] (جایزه تکمیل زنجیره)
+
+متدها:
+- constructor(config: ChainConfig)
+- start(): void
+- getCurrentMission(): string
+- advanceToNext(): void
+  - رفتن به مأموریت بعدی
+- isComplete(): boolean
+- getProgress(): number (0-1)
+- getChainRewards(): MissionReward[]
+- dispose(): void
+
+زنجیره‌های اصلی:
+
+1. **زنجیره پرچم**:
+   - مأموریت ۱: پرچم را پیدا کن
+   - مأموریت ۲: پرچم را به میدان ببر
+   - مأموریت ۳: پرچم را بالا نگه دار
+   - مأموریت ۴: پرچم را به نسل بعد بسپار
+
+2. **زنجیره جمعیت**:
+   - مأموریت ۱: اولین نفرات را جمع کن
+   - مأموریت ۲: شعار اول را شروع کن
+   - مأموریت ۳: ۱۰۰ نفر را جمع کن
+   - مأموریت ۴: ۱۰۰۰ نفر را جمع کن
+   - مأموریت ۵: ۱۰۰۰۰ نفر را جمع کن
+
+3. **زنجیره شخصیت‌ها**:
+   - برای هر شخصیت یک زنجیره جداگانه
+   - ۵ مأموریت برای هر شخصیت
+
+═══════════════════════════════════════════
+بخش دهم: شرایط مأموریت (src/mission/MissionCondition.ts)
+═══════════════════════════════════════════
+
+کلاس MissionCondition:
+
+وظیفه: تعریف شرایط برای مأموریت‌ها.
+
+انواع شرط:
+
+1. **HasCompletedMission**:
+   - مأموریت خاصی تکمیل شده باشد
+
+2. **HasReachedLevel**:
+   - سطح بازیکن به حد خاصی رسیده باشد
+
+3. **HasRelationship**:
+   - رابطه با شخصیت به حد خاصی رسیده باشد
+
+4. **HasMorale**:
+   - روحیه جمعی به حد خاصی رسیده باشد
+
+5. **HasCrowdSize**:
+   - تعداد جمعیت به حد خاصی رسیده باشد
+
+6. **HasWeather**:
+   - آب‌وهوای خاصی حاکم باشد
+
+7. **HasTime**:
+   - زمان خاصی از شب باشد
+
+8. **HasItem**:
+   - آیتم خاصی در موجودی باشد
+
+9. **HasFlag**:
+   - فلگ داستانی خاصی تنظیم شده باشد
+
+10. **CustomFunction**:
+    - تابع سفارشی
+
+متدها:
+- constructor(type: ConditionType, params: ConditionParams)
+- evaluate(state: StoryState): boolean
+- static AND(conditions: MissionCondition[]): MissionCondition
+- static OR(conditions: MissionCondition[]): MissionCondition
+- static NOT(condition: MissionCondition): MissionCondition
+
+═══════════════════════════════════════════
+بخش یازدهم: رویدادهای مأموریت (src/mission/MissionEvent.ts)
+═══════════════════════════════════════════
+
+کلاس MissionEvent:
+
+وظیفه: رویدادهایی که در طول مأموریت رخ می‌دهند.
+
+انواع رویداد:
+
+1. **MISSION_STARTED**:
+   - مأموریت شروع شد
+   - نمایش در HUD
+   - پخش صدای خاص
+
+2. **OBJECTIVE_UPDATED**:
+   - پیشرفت هدف به‌روز شد
+   - به‌روزرسانی نمایشگر
+
+3. **OBJECTIVE_COMPLETED**:
+   - یک هدف تکمیل شد
+   - نمایش پاپ‌آپ
+   - پخش صدای موفقیت
+
+4. **MISSION_COMPLETED**:
+   - مأموریت تکمیل شد
+   - نمایش صفحه جوایز
+   - پخش موسیقی موفقیت
+
+5. **MISSION_FAILED**:
+   - مأموریت شکست خورد
+   - نمایش دلیل شکست
+   - پخش صدای شکست
+
+6. **MISSION_UNLOCKED**:
+   - مأموریت جدید در دسترس قرار گرفت
+   - نمایش اعلان
+
+7. **TIME_WARNING**:
+   - هشدار محدودیت زمانی
+   - ۳۰ ثانیه مانده
+
+8. **BONUS_OBJECTIVE**:
+   - هدف اختیاری تکمیل شد
+   - جایزه اضافی
+
+متدها:
+- constructor(type: MissionEventType, data: MissionEventData)
+- trigger(): void
+- getData(): MissionEventData
+
+═══════════════════════════════════════════
+بخش دوازدهم: تولیدکننده مأموریت پویا (src/mission/MissionGenerator.ts)
+═══════════════════════════════════════════
+
+کلاس MissionGenerator:
+
+وظیفه: تولید مأموریت‌های پویا بر اساس وضعیت بازی.
+
+ساختار:
+- templates: DynamicMissionTemplate[]
+- activeDynamic: DynamicMission[]
+- maxActive: number
+- generationCooldown: number
+
+متدها:
+- constructor()
+- init(): void
+  - بارگذاری قالب‌های مأموریت
+- update(dt: number, state: StoryState): void
+  - بررسی شرایط تولید مأموریت جدید
+  - تولید مأموریت در صورت نیاز
+- generateMission(state: StoryState): DynamicMission | null
+  - انتخاب قالب بر اساس وضعیت
+  - تولید مأموریت با پارامترهای تصادفی
+- getTemplates(): DynamicMissionTemplate[]
+- dispose(): void
+
+قالب‌های مأموریت پویا:
+
+1. **جمع‌آوری اضطراری**:
+   - شرایط: باران شدید
+   - هدف: پرچم را به سرپناه ببر
+   - پاداش: XP + رابطه
+
+2. **نجات**:
+   - شرایط: انفجار دوردست
+   - هدف: به خانواده آسیب‌دیده کمک کن
+   - پاداش: XP + روحیه
+
+3. **شعار شبانه**:
+   - شرایط: روحیه بالا، جمعیت زیاد
+   - هدف: شعار بزرگ را شروع کن
+   - پاداش: XP + روحیه
+
+4. **حفاظت از پرچم**:
+   - شرایط: طوفان
+   - هدف: پرچم را در طوفان نگه دار
+   - پاداش: XP + آیتم
+
+5. **رساندن پیام**:
+   - شرایط: تصادفی
+   - هدف: پیام را به شخصیت خاصی برسان
+   - پاداش: XP + رابطه
+
+6. **کمک به جمعیت**:
+   - شرایط: جمعیت خسته
+   - هدف: آب و غذا بین جمعیت پخش کن
+   - پاداش: XP + روحیه
+
+═══════════════════════════════════════════
+بخش سیزدهم: مأموریت‌های فرعی (src/mission/SideMission.ts)
+═══════════════════════════════════════════
+
+کلاس SideMission extends Mission:
+
+ویژگی‌های اضافی:
+- giver: CharacterId (شخصیت دهنده مأموریت)
+- dialogueTree: string (درخت دیالوگ مرتبط)
+- canAbandon: boolean
+- repeatCooldown: number
+
+متدها:
+- constructor(config: SideMissionConfig)
+- accept(): void
+  - پذیرش مأموریت از شخصیت
+- decline(): void
+  - رد کردن مأموریت
+- abandon(): void
+  - رها کردن مأموریت
+- getGiverDialogue(): string
+  - دیالوگ شخصیت دهنده
+
+انواع مأموریت‌های فرعی:
+
+1. **مأموریت‌های شخصیتی**:
+   - برای هر شخصیت اصلی
+   - مربوط به داستان شخصی آن‌ها
+   - افزایش رابطه
+
+2. **مأموریت‌های محله**:
+   - کمک به مردم محله
+   - پیدا کردن آیتم‌های گمشده
+   - رساندن پیام
+
+3. **مأموریت‌های جمعیتی**:
+   - کمک به جمعیت
+   - پخش آب و غذا
+   - آرام کردن افراد ترسیده
+
+4. **مأموریت‌های اکتشافی**:
+   - کشف نقاط جدید
+   - پیدا کردن مکان‌های مخفی
+   - عکس‌برداری
+
+═══════════════════════════════════════════
+بخش چهاردهم: مأموریت‌های اصلی - اپیزود ۱
+═══════════════════════════════════════════
+
+فایل EpisodeMissions.ts:
+
+### اپیزود ۱: «شب اول»
+
+**مأموریت اصلی ۱.۱: «بیداری»**
+- نوع: اصلی
+- توصیف: "از خانه بیرون برو و ببین چه اتفاقی افتاده"
+- اهداف:
+  1. از خانه خارج شو (REACH_LOCATION)
+  2. به خیابان اصلی برو (REACH_LOCATION)
+  3. با اولین نفر صحبت کن (TALK_TO)
+- پاداش: ۵۰ XP
+- زمان: بدون محدودیت
+
+**مأموریت اصلی ۱.۲: «اولین پرچم»**
+- نوع: اصلی
+- توصیف: "پرچم را پیدا کن و بردار"
+- اهداف:
+  1. پرچم را پیدا کن (EXPLORE)
+  2. پرچم را بردار (COLLECT)
+  3. پرچم را به میدان ببر (CARRY_FLAG + REACH_LOCATION)
+- پاداش: ۱۰۰ XP، باز شدن مأموریت‌های حاج‌رضا
+- زمان: بدون محدودیت
+
+**مأموریت اصلی ۱.۳: «اولین تجمع»**
+- نوع: اصلی
+- توصیف: "مردم را جمع کن و اولین شعار را شروع کن"
+- اهداف:
+  1. ۱۰ نفر را جمع کن (GATHER_CROWD)
+  2. شعار اول را شروع کن (CHANT)
+  3. ۵ دقیقه شعار را ادامه بده (SURVIVE)
+- پاداش: ۱۵۰ XP، +۱۰ روحیه
+- زمان: بدون محدودیت
+
+**مأموریت فرعی ۱.۱: «کمک به خانواده»**
+- نوع: فرعی
+- دهنده: مادر سارا
+- توصیف: "به خانواده‌ات کمک کن تا به پناهگاه بروند"
+- اهداف:
+  1. با خانواده صحبت کن (TALK_TO)
+  2. آن‌ها را به پناهگاه ببر (ESCORT)
+- پاداش: ۵۰ XP، +۵ رابطه با خانواده
+- زمان: بدون محدودیت
+
+**مأموریت فرعی ۱.۲: «پیدا کردن حاج‌رضا»**
+- نوع: فرعی
+- دهنده: خودجوش
+- توصیف: "پیرمردی با عصا در خیابان است. به او کمک کن"
+- اهداف:
+  1. حاج‌رضا را پیدا کن (EXPLORE)
+  2. با او صحبت کن (TALK_TO)
+  3. عصایش را پیدا کن (COLLECT)
+- پاداش: ۷۵ XP، +۱۰ رابطه با حاج‌رضا
+- زمان: بدون محدودیت
+
+**مأموریت پویا ۱.۱: «باران اول»**
+- نوع: پویا
+- شرایط: شروع باران
+- توصیف: "باران شروع شده. پرچم را خشک نگه دار"
+- اهداف:
+  1. پرچم را به سرپناه ببر (CARRY_FLAG + REACH_LOCATION)
+  2. ۲ دقیقه صبر کن تا باران تمام شود (SURVIVE)
+- پاداش: ۵۰ XP، +۵ روحیه
+- زمان: ۵ دقیقه
+
+═══════════════════════════════════════════
+بخش پانزدهم: مأموریت‌های اصلی - اپیزود ۲ تا ۱۰
+═══════════════════════════════════════════
+
+### اپیزود ۲: «اولین پرچم»
+- مأموریت اصلی ۲.۱: «ملاقات با حاج‌رضا»
+- مأموریت اصلی ۲.۲: «داستان جنگ اول»
+- مأموریت اصلی ۲.۳: «پرچم ۴ متری»
+- مأموریت فرعی ۲.۱: «پیدا کردن پارچه»
+- مأموریت فرعی ۲.۲: «دوخت پرچم»
+- مأموریت چالشی ۲.۱: «پرچم را ۱۰ دقیقه بالا نگه دار»
+
+### اپیزود ۳: «خیابان‌های بیدار»
+- مأموریت اصلی ۳.۱: «معرفی مهدی»
+- مأموریت اصلی ۳.۲: «نجات خانواده»
+- مأموریت اصلی ۳.۳: «خاموش کردن آتش»
+- مأموریت فرعی ۳.۱: «کمک به آتش‌نشان‌ها»
+- مأموریت فرعی ۳.۲: «پیدا کردن کپسول آتش‌نشانی»
+- مأموریت پویا ۳.۱: «انفجار دوم»
+
+### اپیزود ۴: «باران و پرچم»
+- مأموریت اصلی ۴.۱: «معرفی فاطمه»
+- مأموریت اصلی ۴.۲: «کلاس درس در خیابان»
+- مأموریت اصلی ۴.۳: «پرچم در باران»
+- مأموریت فرعی ۴.۱: «چتر برای بچه‌ها»
+- مأموریت فرعی ۴.۲: «پخش چای بین جمعیت»
+- مأموریت چالشی ۴.۱: «در باران شعار بده»
+
+### اپیزود ۵: «۴۰۰ شهر»
+- مأموریت اصلی ۵.۱: «معرفی یوسف»
+- مأموریت اصلی ۵.۲: «اسکیت با پرچم»
+- مأموریت اصلی ۵.۳: «اتصال شهرها»
+- مأموریت فرعی ۵.۱: «پیام به شهر دیگر»
+- مأموریت فرعی ۵.۲: «دریافت پاسخ»
+- مأموریت پویا ۵.۱: «مسابقه اسکیت»
+
+### اپیزود ۶: «سقوط و برخاستن»
+- مأموریت اصلی ۶.۱: «بحران روحیه»
+- مأموریت اصلی ۶.۲: «معرفی دکتر نوری»
+- مأموریت اصلی ۶.۳: «بازگرداندن امید»
+- مأموریت فرعی ۶.۱: «گفتگو با ناامیدها»
+- مأموریت فرعی ۶.۲: «پیدا کردن دلایل امید»
+- مأموریت چالشی ۶.۱: «روحیه را به ۸۰ برسان»
+
+### اپیزود ۷: «شب دویستم»
+- مأموریت اصلی ۷.۱: «آماده‌سازی بزرگترین تجمع»
+- مأموریت اصلی ۷.۲: «پرچم ۵۰ متری»
+- مأموریت اصلی ۷.۳: «شب دویستم»
+- مأموریت فرعی ۷.۱: «هماهنگی شهرها»
+- مأموریت فرعی ۷.۲: «دعوت از همه»
+- مأموریت چالشی ۷.۱: «۱۰۰۰۰ نفر را جمع کن»
+
+### اپیزود ۸: «علم بر زمین نمی‌ماند»
+- مأموریت اصلی ۸.۱: «آخرین روز جنگ»
+- مأموریت اصلی ۸.۲: «حفظ پرچم»
+- مأموریت اصلی ۸.۳: «پایان جنگ»
+- مأموریت فرعی ۸.۱: «خداحافظی با شخصیت‌ها»
+- مأموریت فرعی ۸.۲: «ثبت خاطرات»
+
+### اپیزود ۹: «خاطره‌ها»
+- مأموریت اصلی ۹.۱: «بازگشت به زندگی»
+- مأموریت اصلی ۹.۲: «دیدار مجدد»
+- مأموریت اصلی ۹.۳: «میراث شب‌ها»
+- مأموریت فرعی ۹.۱: «بازدید از مکان‌های خاطره‌انگیز»
+- مأموریت فرعی ۹.۲: «نوشتن خاطرات»
+
+### اپیزود ۱۰: «فردا»
+- مأموریت اصلی ۱۰.۱: «نسل بعد»
+- مأموریت اصلی ۱۰.۲: «پرچم همچنان بالاست»
+- مأموریت اصلی ۱۰.۳: «پایان‌بندی»
+- مأموریت مخفی ۱۰.۱: «۲۰۱ شب»
+
+═══════════════════════════════════════════
+بخش شانزدهم: مأموریت‌های شخصیتی (src/mission/content/CharacterMissions.ts)
+═══════════════════════════════════════════
+
+### زنجیره سارا (۵ مأموریت):
+1. «دختر مدرسه‌ای»: سارا را به مدرسه‌اش ببر
+2. «کوله‌پشتی»: کوله‌پشتی گمشده‌اش را پیدا کن
+3. «امتحان»: به سارا کمک کن درس بخواند
+4. «انتخاب»: سارا باید بین مدرسه و خیابان انتخاب کند
+5. «رشد»: سارا دیگر آن دختر کوچک نیست
+
+### زنجیره حاج‌رضا (۵ مأموریت):
+1. «جنگ اول»: داستان جنگ اول را بشنو
+2. «عصا»: عصای گمشده‌اش را پیدا کن
+3. «پرچم قدیمی»: پرچم جنگ اول را ببین
+4. «انتقال»: حاج‌رضا پرچم را به سارا می‌دهد
+5. «خداحافظی»: آخرین صحبت با حاج‌رضا
+
+### زنجیره مهدی (۵ مأموریت):
+1. «آتش‌نشان»: با مهدی در عملیات شرکت کن
+2. «نجات»: به مهدی در نجات کمک کن
+3. «انتخاب سخت»: مهدی باید انتخاب کند
+4. «قهرمان»: مهدی قهرمان می‌شود
+5. «بازگشت»: مهدی به ایستگاه برمی‌گردد
+
+### زنجیره فاطمه (۵ مأموریت):
+1. «معلم»: فاطمه را در کلاسش ببین
+2. «بچه‌ها»: به فاطمه در مدیریت بچه‌ها کمک کن
+3. «درس امید»: فاطمه درس امید می‌دهد
+4. «خانواده»: فاطمه خانواده‌اش را پیدا می‌کند
+5. «آینده»: فاطمه برنامه آینده دارد
+
+### زنجیره یوسف (۵ مأموریت):
+1. «اسکیت‌باز»: یوسف را در حال اسکیت ببین
+2. «مسابقه»: با یوسف مسابقه بده
+3. «پرچم روی چرخ»: یوسف با پرچم اسکیت می‌کند
+4. «پرواز»: یوسف حرکت نمایشی می‌کند
+5. «قهرمان جوان»: یوسف قهرمان می‌شود
+
+### زنجیره دکتر نوری (۵ مأموریت):
+1. «روانشناس»: با دکتر نوری صحبت کن
+2. «گوش دادن»: به حرف‌های مردم گوش بده
+3. «تحلیل»: دکتر نوری جامعه را تحلیل می‌کند
+4. «درمان»: به دکتر نوری در کمک به مردم کمک کن
+5. «امید»: دکتر نوری امید را بازمی‌گرداند
+
+═══════════════════════════════════════════
+بخش هفدهم: مأموریت‌های جمع‌آوری (src/mission/content/CollectionMissions.ts)
+═══════════════════════════════════════════
+
+### مجموعه پرچم‌ها (۲۰ عدد):
+- پرچم‌های مختلف در نقاط شهر
+- هر پرچم یک داستان دارد
+- جمع‌آوری همه: جایزه ویژه
+
+### مجموعه داستان‌ها (۵۰ عدد):
+- داستان‌های مردم شهر
+- هر NPC یک داستان دارد
+- گوش دادن به همه: جایزه ویژه
+
+### مجموعه مکان‌ها (۳۰ عدد):
+- مکان‌های مهم شهر
+- بازدید از همه: جایزه ویژه
+
+### مجموعه NPCها (۴۰ عدد):
+- ملاقات با تمام NPCها
+- صحبت با همه: جایزه ویژه
+
+### مجموعه عکس‌ها (۱۵ عدد):
+- نقاط خاص برای عکس‌برداری
+- عکس گرفتن از همه: جایزه ویژه
+
+═══════════════════════════════════════════
+بخش هجدهم: مأموریت‌های چالشی (src/mission/content/ChallengeMissions.ts)
+═══════════════════════════════════════════
+
+### چالش‌های روزانه (۳ عدد در روز):
+1. «پرچم‌دار»: ۵ دقیقه پرچم را بالا نگه دار
+2. «جمع‌کننده»: ۵۰ نفر را جمع کن
+3. «شعاردهنده»: ۳ شعار مختلف بده
+4. «کاشف»: ۵ مکان جدید کشف کن
+5. «ملاقات»: با ۵ NPC صحبت کن
+
+### چالش‌های هفتگی (۷ عدد در هفته):
+1. «ماراتن پرچم»: ۳۰ دقیقه پرچم را حمل کن
+2. «رهبر بزرگ»: ۱۰۰۰ نفر را جمع کن
+3. «شب زنده‌دار»: یک شب کامل بیدار بمان
+4. «دوست همه»: رابطه با همه شخصیت‌ها را به ۵۰ برسان
+5. «قهرمان طوفان»: در طوفان پرچم را نگه دار
+
+### چالش‌های حماسی:
+1. «۲۰۰ شب»: تمام ۲۰۰ شب را کامل کن
+2. «۱۰۰۰۰ نفر»: ۱۰۰۰۰ نفر را جمع کن
+3. «همه پرچم‌ها»: تمام ۲۰ پرچم را جمع کن
+4. «همه داستان‌ها»: تمام ۵۰ داستان را بشنو
+5. «پایان مخفی»: پایان مخفی را باز کن
+
+═══════════════════════════════════════════
+بخش نوزدهم: مأموریت‌های مخفی (src/mission/content/HiddenMissions.ts)
+═══════════════════════════════════════════
+
+### مأموریت مخفی ۱: «نیمه‌شب»
+- شرایط: در نیمه‌شب در میدان اصلی باش
+- هدف: ۱۰ دقیقه در سکوت بایست
+- پاداش: +۵۰ روحیه، آیتم ویژه
+
+### مأموریت مخفی ۲: «صدای باران»
+- شرایط: در باران شدید، بدون چتر، ۵ دقیقه بایست
+- هدف: به صدای باران گوش بده
+- پاداش: +۳۰ روحیه، دیالوگ ویژه
+
+### مأموریت مخفی ۳: «آخرین نفر»
+- شرایط: وقتی همه رفتند، تنها بمان
+- هدف: آخرین نفری باش که می‌رود
+- پاداش: +۱۰۰ روحیه، پایان‌بندی ویژه
+
+### مأموریت مخفی ۴: «۲۰۱ شب»
+- شرایط: تمام مأموریت‌های مخفی دیگر را کامل کن
+- هدف: شب ۲۰۱ را تجربه کن
+- پاداش: پایان مخفی، آیتم افسانه‌ای
+
+═══════════════════════════════════════════
+بخش بیستم: سیستم پیشرفت (src/progression/ProgressionManager.ts)
+═══════════════════════════════════════════
+
+کلاس ProgressionManager:
+
+وظیفه: مدیریت پیشرفت کلی بازیکن.
+
+ساختار:
+- experienceSystem: ExperienceSystem
+- achievementSystem: AchievementSystem
+- unlockSystem: UnlockSystem
+- statTracker: StatTracker
+- playTimeTracker: PlayTimeTracker
+- completionTracker: CompletionTracker
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number): void
+- addXP(amount: number, source: string): void
+  - اضافه کردن امتیاز تجربه
+  - بررسی افزایش سطح
+- getLevel(): number
+- getXP(): number
+- getXPToNextLevel(): number
+- getProgressToNextLevel(): number (0-1)
+- unlockAchievement(achievementId: string): void
+- getUnlockedAchievements(): Achievement[]
+- getCompletionPercentage(): number
+  - درصد تکمیل کل بازی
+- getPlayTime(): number
+- getStats(): PlayerStats
+- save(): void
+- load(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: سیستم تجربه (src/progression/ExperienceSystem.ts)
+═══════════════════════════════════════════
+
+کلاس ExperienceSystem:
+
+وظیفه: مدیریت امتیاز تجربه و سطح.
+
+ساختار:
+- currentXP: number
+- currentLevel: number
+- xpToNextLevel: number
+- totalXP: number
+- xpHistory: XPEntry[]
+
+متدها:
+- constructor()
+- addXP(amount: number, source: string): void
+  - اضافه کردن XP
+  - بررسی افزایش سطح
+  - اگر سطح بالا رفت: پاداش سطح
+- getLevel(): number
+- getXP(): number
+- getXPToNextLevel(): number
+- getProgress(): number (0-1)
+- getLevelRewards(level: number): Reward[]
+  - جوایز هر سطح
+- save(): void
+- load(): void
+
+فرمول سطح:
+- XP مورد نیاز برای سطح n: 100 * n * (n + 1) / 2
+- سطح ۱: ۱۰۰ XP
+- سطح ۲: ۳۰۰ XP
+- سطح ۳: ۶۰۰ XP
+- ...
+- سطح ۵۰: ۱۲۷,۵۰۰ XP
+
+جوایز سطح:
+- هر ۵ سطح: آیتم ویژه
+- هر ۱۰ سطح: باز شدن محتوای جدید
+- سطح ۵۰: جایزه نهایی
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: سیستم دستاوردها (src/progression/AchievementSystem.ts)
+═══════════════════════════════════════════
+
+کلاس AchievementSystem:
+
+وظیفه: مدیریت دستاوردها.
+
+ساختار:
+- achievements: Map<string, Achievement>
+- unlocked: Set<string>
+- progress: Map<string, number>
+
+کلاس Achievement:
+- id: string
+- name: string
+- description: string
+- icon: string
+- category: AchievementCategory
+- condition: AchievementCondition
+- reward: MissionReward
+- isSecret: boolean
+- isUnlocked: boolean
+- progress: number
+- targetProgress: number
+
+متدها:
+- constructor()
+- init(): void
+  - تعریف تمام دستاوردها
+- checkAchievements(state: StoryState): void
+  - بررسی شرایط دستاوردها
+- unlockAchievement(id: string): void
+  - باز کردن دستاورد
+  - نمایش پاپ‌آپ
+  - اعطای جایزه
+- getAchievements(): Achievement[]
+- getUnlockedCount(): number
+- getTotalCount(): number
+- getProgress(id: string): number
+- save(): void
+- load(): void
+
+دسته‌بندی دستاوردها:
+
+1. **داستانی**:
+   - «شب اول»: اولین شب را کامل کن
+   - «۲۰۰ شب»: تمام شب‌ها را کامل کن
+   - «پایان الف»: پایان الف را ببین
+   - «پایان مخفی»: پایان مخفی را ببین
+
+2. **جمعیتی**:
+   - «اولین قدم»: اولین نفر را جمع کن
+   - «۱۰۰ نفر»: ۱۰۰ نفر را جمع کن
+   - «۱۰۰۰ نفر»: ۱۰۰۰ نفر را جمع کن
+   - «۱۰۰۰۰ نفر»: ۱۰۰۰۰ نفر را جمع کن
+
+3. **پرچمی**:
+   - «علم‌دار»: اولین بار پرچم را بردار
+   - «پرچم‌دار بزرگ»: پرچم ۵۰ متری را حمل کن
+   - «همه پرچم‌ها»: تمام پرچم‌ها را جمع کن
+
+4. **شخصیتی**:
+   - «دوست همه»: رابطه با همه را به ۱۰۰ برسان
+   - «داستان‌گو»: تمام داستان‌ها را بشنو
+
+5. **چالشی**:
+   - «شعله‌ور»: در طوفان پرچم را نگه دار
+   - «شب زنده‌دار»: ۲۴ ساعت بازی کن
+
+6. **مخفی**:
+   - «نیمه‌شب»: مأموریت مخفی نیمه‌شب را کامل کن
+   - «۲۰۱»: مأموریت مخفی ۲۰۱ را کامل کن
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: سیستم باز کردن (src/progression/UnlockSystem.ts)
+═══════════════════════════════════════════
+
+کلاس UnlockSystem:
+
+وظیفه: مدیریت محتوای قفل‌شده.
+
+ساختار:
+- unlocks: Map<string, Unlock>
+- unlocked: Set<string>
+
+کلاس Unlock:
+- id: string
+- name: string
+- type: UnlockType
+- condition: UnlockCondition
+- content: string
+- isUnlocked: boolean
+
+متدها:
+- constructor()
+- init(): void
+- checkUnlocks(state: StoryState): void
+- unlock(id: string): void
+- isUnlocked(id: string): boolean
+- getUnlockedContent(): string[]
+- save(): void
+- load(): void
+
+انواع باز شدن:
+- مناطق جدید شهر
+- شخصیت‌های جدید
+- دیالوگ‌های جدید
+- مأموریت‌های جدید
+- آیتم‌های جدید
+- حالت‌های بازی
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: ردیاب آمار (src/progression/StatTracker.ts)
+═══════════════════════════════════════════
+
+کلاس StatTracker:
+
+وظیفه: ردیابی آمار بازیکن.
+
+آمار قابل ردیابی:
+- تعداد شب‌های بازی
+- مسافت طی‌شده
+- تعداد پرچم‌های حمل‌شده
+- تعداد جمعیت جمع‌شده
+- تعداد شعارها
+- تعداد دیالوگ‌ها
+- تعداد انتخاب‌ها
+- تعداد مأموریت‌های تکمیل‌شده
+- تعداد مأموریت‌های شکست‌خورده
+- تعداد دستاوردها
+- زمان بازی
+- تعداد بارندگی‌ها
+- تعداد طوفان‌ها
+- تعداد رعد و برق‌ها
+
+متدها:
+- constructor()
+- incrementStat(stat: string, amount: number = 1): void
+- setStat(stat: string, value: number): void
+- getStat(stat: string): number
+- getAllStats(): Map<string, number>
+- getFormattedStat(stat: string): string
+  - مثلاً: "۱۲.۵ کیلومتر"
+- save(): void
+- load(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: رابط کاربری مأموریت
+═══════════════════════════════════════════
+
+کلاس MissionHUD:
+
+وظیفه: نمایش مأموریت‌ها در حین بازی.
+
+طراحی:
+- گوشه بالا-چپ: مأموریت فعال
+  - عنوان مأموریت
+  - هدف فعلی
+  - پیشرفت (نوار یا عدد)
+  - آیکون نوع مأموریت
+- اگر چند مأموریت فعال باشد: چرخش بین آن‌ها
+- کلیک: باز کردن لیست کامل
+
+کلاس MissionListUI:
+
+وظیفه: نمایش لیست کامل مأموریت‌ها.
+
+طراحی:
+- تب‌ها:
+  - اصلی
+  - فرعی
+  - پویا
+  - چالشی
+  - جمع‌آوری
+  - مخفی (بعد از باز شدن)
+- هر مأموریت:
+  - عنوان
+  - توصیف کوتاه
+  - وضعیت (فعال، تکمیل، شکست)
+  - پیشرفت
+  - پاداش
+- کلیک: جزئیات بیشتر
+
+کلاس MissionDetailUI:
+
+وظیفه: نمایش جزئیات یک مأموریت.
+
+طراحی:
+- عنوان بزرگ
+- توصیف کامل
+- لیست اهداف با وضعیت
+- پاداش‌ها
+- پیش‌نیازها (اگر قفل باشد)
+- دکمه شروع/ادامه
+
+کلاس ObjectiveTracker:
+
+وظیفه: نمایش اهداف در حین بازی.
+
+طراحی:
+- لیست اهداف فعال
+- هر هدف:
+  - آیکون
+  - توضیح
+  - پیشرفت (عدد یا نوار)
+  - تیک اگر تکمیل شد
+- نشانگر روی نقشه برای اهداف مکانی
+
+کلاس RewardPopup:
+
+وظیفه: نمایش جوایز بعد از تکمیل مأموریت.
+
+طراحی:
+- صفحه نیمه‌شفاف
+- "مأموریت تکمیل شد!"
+- لیست جوایز با انیمیشن
+- صدای موفقیت
+- دکمه ادامه
+
+کلاس AchievementPopup:
+
+وظیفه: نمایش دستاوردها.
+
+طراحی:
+- پاپ‌آپ کوچک در گوشه
+- آیکون دستاورد
+- نام دستاورد
+- انیمیشن فید
+- صدای خاص
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: نقشه مأموریت (src/ui/MissionMap.ts)
+═══════════════════════════════════════════
+
+کلاس MissionMap:
+
+وظیفه: نمایش مأموریت‌ها روی نقشه.
+
+طراحی:
+- نقشه شهر از بالا
+- نشانگرها:
+  - مأموریت اصلی: ستاره طلایی
+  - مأموریت فرعی: دایره آبی
+  - مأموریت پویا: آذرخش سبز
+  - هدف فعلی: فلش متحرک
+  - تکمیل‌شده: تیک خاکستری
+- کلیک روی نشانگر: جزئیات مأموریت
+- فیلتر بر اساس نوع
+- بزرگنمایی
+
+متدها:
+- constructor(worldManager: WorldManager)
+- show(): void
+- hide(): void
+- update(): void
+- addMarker(mission: Mission): void
+- removeMarker(missionId: string): void
+- focusOnMission(missionId: string): void
+
+═══════════════════════════════════════════
+بخش بیست‌وهفتم: صداهای مأموریت (src/audio/MissionAudio.ts)
+═══════════════════════════════════════════
+
+کلاس MissionAudio:
+
+وظیفه: صداهای مرتبط با مأموریت‌ها.
+
+صداها:
+
+1. **شروع مأموریت**:
+   - ملودی کوتاه حماسی
+   - ۲ ثانیه
+
+2. **تکمیل هدف**:
+   - تیک موفقیت
+   - ۰.۵ ثانیه
+
+3. **تکمیل مأموریت**:
+   - ملودی موفقیت
+   - ۳ ثانیه
+   - اوج حماسی
+
+4. **شکست مأموریت**:
+   - ملودی غم‌انگیز
+   - ۲ ثانیه
+
+5. **باز شدن دستاورد**:
+   - صدای خاص
+   - ۱ ثانیه
+
+6. **هشدار زمانی**:
+   - تیک تاک
+   - تکرار
+
+7. **مأموریت جدید**:
+   - صدای اعلان
+   - ۱ ثانیه
+
+متدها:
+- constructor(audioManager: AudioManager)
+- playMissionStart(): void
+- playObjectiveComplete(): void
+- playMissionComplete(): void
+- playMissionFailed(): void
+- playAchievementUnlocked(): void
+- playTimeWarning(): void
+- playNewMission(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وهشتم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن missionManager: MissionManager
+   - اضافه کردن progressionManager: ProgressionManager
+   - در init(): مقداردهی اولیه
+   - در update(): به‌روزرسانی مأموریت‌ها
+   - در render(): رندر نشانگرها
+
+2. در src/main.ts:
+   - ساخت MissionManager و ProgressionManager
+   - شروع مأموریت‌های اپیزود ۱
+   - اضافه کردن کنترل‌های جدید:
+     - M: باز/بستن لیست مأموریت‌ها
+     - L: باز/بستن ژورنال مأموریت‌ها
+     - Tab: نمایش/پنهان کردن ردیاب اهداف
+
+3. در src/dialogue/DialogueManager.ts:
+   - اتصال دیالوگ‌ها به مأموریت‌ها
+   - شروع مأموریت بعد از دیالوگ
+   - تکمیل هدف بعد از دیالوگ
+
+4. در src/crowd/CrowdManager.ts:
+   - اتصال جمعیت به مأموریت‌های جمعیتی
+   - بررسی تعداد جمعیت برای اهداف
+
+5. در src/entities/Flag.ts:
+   - اتصال پرچم به مأموریت‌های پرچمی
+   - بررسی وضعیت پرچم برای اهداف
+
+6. در src/weather/WeatherManager.ts:
+   - اتصال آب‌وهوا به مأموریت‌های پویا
+   - بررسی شرایط آب‌وهوایی
+
+7. در src/narrative/NarrativeManager.ts:
+   - اتصال روایت به مأموریت‌های اصلی
+   - پیشرفت اپیزود با تکمیل مأموریت‌ها
+
+8. در src/ui/HUD.ts:
+   - اضافه کردن ردیاب مأموریت
+   - اضافه کردن نوار پیشرفت
+   - اضافه کردن آیکون‌های جدید
+
+═══════════════════════════════════════════
+بخش بیست‌ونهم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام متن‌ها به فارسی و راست به چپ
+2. ذخیره خودکار پیشرفت مأموریت‌ها
+3. بارگذاری تدریجی مأموریت‌ها
+4. کش کردن وضعیت مأموریت‌ها
+5. بدون "any" و "@ts-ignore"
+6. تایپ‌های کامل TypeScript
+7. هر فایل حداکثر ۵۰۰ خط
+8. کامنت‌ها به فارسی
+9. عملکرد: به‌روزرسانی مأموریت‌ها کمتر از ۱ میلی‌ثانیه
+10. پشتیبانی از ۲۰۰+ مأموریت
+11. مدیریت حافظه: کش کردن داده‌های مأموریت
+12. صداها پروسیجرال تولید شوند
+
+═══════════════════════════════════════════
+بخش سی‌ام: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. عنوان اپیزود ۱ ظاهر شود
+3. اولین مأموریت اصلی شروع شود:
+   - "بیداری"
+   - اهداف در گوشه صفحه نمایش داده شوند
+   - نشانگر روی نقشه باشد
+4. با کامل کردن هر هدف:
+   - تیک سبز بخورد
+   - صدای موفقیت پخش شود
+   - پیشرفت به‌روز شود
+5. با تکمیل مأموریت:
+   - صفحه جوایز نمایش داده شود
+   - صدای موفقیت پخش شود
+   - مأموریت بعدی باز شود
+6. با M: لیست مأموریت‌ها باز شود:
+   - تب‌های مختلف
+   - وضعیت هر مأموریت
+   - پیشرفت
+7. مأموریت‌های فرعی در دسترس باشند:
+   - با صحبت با NPCها
+   - با کشف مکان‌ها
+8. مأموریت‌های پویا بر اساس شرایط فعال شوند:
+   - در باران: مأموریت باران
+   - در طوفان: مأموریت طوفان
+9. دستاوردها باز شوند:
+   - پاپ‌آپ نمایش داده شود
+   - در ژورنال ثبت شوند
+10. نوار پیشرفت در گوشه صفحه باشد
+11. همه چیز روان و بدون لگ
+12. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

@@ -1,0 +1,6 @@
+{
+  "name": "علم‌دار | ۲۰۰ شب حماسه",
+  "description": "موتور بازی سه‌بعدی تحت وب علم‌دار با شبیه‌سازی فیزیک واقعی پارچه، رندرر WebGPU و پشتیبان WebGL2 بدون وابستگی خارجی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

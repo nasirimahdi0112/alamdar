@@ -1,0 +1,964 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ (رندر WebGPU)، ۲ (سیستم صوتی) و ۳ (محیط شهری) ساخته شده‌اند.
+اکنون فاز ۴ را اضافه کن: سیستم کاراکتر کامل با شش شخصیت قابل بازی،
+مدل‌سازی پروسیجرال، انیمیشن اسکلتی، و کنترل سوم‌شخص.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── character/
+│   ├── CharacterManager.ts
+│   ├── Character.ts
+│   ├── CharacterFactory.ts
+│   ├── CharacterMesh.ts
+│   ├── Skeleton.ts
+│   ├── Bone.ts
+│   ├── Animation.ts
+│   ├── AnimationClip.ts
+│   ├── AnimationPlayer.ts
+│   ├── AnimationBlender.ts
+│   ├── InverseKinematics.ts
+│   ├── RagdollPhysics.ts
+│   ├── CharacterController.ts
+│   ├── CharacterStateMachine.ts
+│   ├── FlagCarrier.ts
+│   ├── CharacterStats.ts
+│   ├── CharacterInventory.ts
+│   └── types.ts
+├── character/models/
+│   ├── Sara.ts
+│   ├── HajReza.ts
+│   ├── Mehdi.ts
+│   ├── Fatemeh.ts
+│   ├── Yousef.ts
+│   ├── DrNouri.ts
+│   └── BaseCharacter.ts
+├── character/animations/
+│   ├── IdleAnimation.ts
+│   ├── WalkAnimation.ts
+│   ├── RunAnimation.ts
+│   ├── FlagCarryAnimation.ts
+│   ├── SprintAnimation.ts
+│   ├── JumpAnimation.ts
+│   ├── StumbleAnimation.ts
+│   └── EmotionalAnimation.ts
+├── renderer/shaders/
+│   ├── character.vert.wgsl
+│   ├── character.frag.wgsl
+│   ├── skinning.wgsl (include)
+│   └── shadow.vert.wgsl
+├── config/
+│   └── characterConfig.ts
+└── ui/
+    ├── CharacterSelectMenu.ts
+    └── CharacterHUD.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی کاراکتر (src/config/characterConfig.ts)
+═══════════════════════════════════════════
+
+const CHARACTER_CONFIG = {
+  // تنظیمات حرکت
+  MOVEMENT: {
+    WALK_SPEED: 2.5,           // متر بر ثانیه
+    RUN_SPEED: 5.0,
+    SPRINT_SPEED: 8.0,
+    FLAG_CARRY_SPEED_FACTOR: 0.7,  // ضریب سرعت هنگام حمل پرچم
+    ACCELERATION: 10.0,
+    DECELERATION: 15.0,
+    TURN_SPEED: 8.0,           // رادیان بر ثانیه
+    JUMP_VELOCITY: 5.0,
+    GRAVITY: -15.0,
+  },
+  
+  // تنظیمات دوربین سوم‌شخص
+  CAMERA: {
+    DEFAULT_DISTANCE: 3.5,
+    MIN_DISTANCE: 1.5,
+    MAX_DISTANCE: 8.0,
+    DEFAULT_HEIGHT: 1.8,
+    SHOULDER_OFFSET: 0.3,      // فاصله افقی از شانه
+    SMOOTH_FACTOR: 0.15,
+    PITCH_MIN: -30,            // درجه
+    PITCH_MAX: 75,
+  },
+  
+  // تنظیمات انیمیشن
+  ANIMATION: {
+    BLEND_SPEED: 5.0,
+    WALK_TO_RUN_THRESHOLD: 4.0,
+    MIN_LOOP_SPEED: 0.8,
+  },
+  
+  // تنظیمات پرچم
+  FLAG_CARRY: {
+    POLE_ATTACH_OFFSET: { x: 0.3, y: 0.5, z: 0 },
+    POLE_ANGLE: 15,            // درجه نسبت به عمود
+    WIND_EFFECT_ON_CHARACTER: 0.3,  // تأثیر باد روی حرکت
+    FATIGUE_RATE: 0.01,        // خستگی در ثانیه
+  },
+  
+  // آمار هر کاراکتر
+  STATS: {
+    SARA:     { stamina: 70,  strength: 40,  speed: 85,  charisma: 75 },
+    HAJREZA:  { stamina: 50,  strength: 30,  speed: 40,  charisma: 95 },
+    MEHDI:    { stamina: 90,  strength: 95,  speed: 80,  charisma: 70 },
+    FATEMEH:  { stamina: 75,  strength: 50,  speed: 60,  charisma: 90 },
+    YOUSEF:   { stamina: 85,  strength: 70,  speed: 100, charisma: 65 },
+    DRNOURI:  { stamina: 65,  strength: 35,  speed: 50,  charisma: 80 },
+  },
+};
+
+export default CHARACTER_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر کاراکتر (src/character/CharacterManager.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterManager:
+
+وظیفه: مدیریت تمام کاراکترها در بازی.
+
+ساختار:
+- playerCharacter: Character  (کاراکتر فعال بازیکن)
+- npcs: Character[]  (کاراکترهای غیرقابل بازی)
+- factory: CharacterFactory
+- controller: CharacterController
+- stateMachine: CharacterStateMachine
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - ساخت کاراکتر پیش‌فرض (سارا)
+  - آماده‌سازی سایر کاراکترها
+- setActiveCharacter(name: string): void
+  - تغییر کاراکتر بازیکن
+  - ذخیره وضعیت کاراکتر قبلی
+  - انتقال پرچم در صورت حمل
+- getActiveCharacter(): Character
+- update(dt: number, input: InputData): void
+  - به‌روزرسانی وضعیت
+  - به‌روزرسانی انیمیشن
+  - به‌روزرسانی فیزیک
+- render(renderPass: GPURenderPassEncoder): void
+- renderShadow(shadowPass: GPURenderPassEncoder): void
+- dispose(): void
+
+مدیریت NPCها:
+- اضافه کردن کاراکترهای دیگر در صحنه
+- برای هر NPC یک رفتار خودکار (Wander AI)
+- امکان تعامل با NPCها (دیالوگ)
+
+═══════════════════════════════════════════
+بخش چهارم: کلاس پایه کاراکتر (src/character/Character.ts)
+═══════════════════════════════════════════
+
+کلاس Character:
+
+ساختار:
+- id: string
+- name: string (مثلاً "sara")
+- displayName: string (مثلاً "سارا")
+- mesh: CharacterMesh
+- skeleton: Skeleton
+- animationPlayer: AnimationPlayer
+- controller: CharacterController
+- stats: CharacterStats
+- state: CharacterState
+- position: Vec3
+- velocity: Vec3
+- rotation: number (یو)
+- pitch: number (برای نگاه بالا/پایین)
+- stamina: number (0 تا 100)
+- isCarryingFlag: boolean
+- carriedFlag: Flag | null
+- inventory: CharacterInventory
+
+متدها:
+- constructor(name: string, config: CharacterConfig)
+- init(): Promise<void>
+- update(dt: number, input: InputData): void
+- render(renderer: Renderer): void
+- setPosition(pos: Vec3): void
+- setRotation(rot: number): void
+- move(direction: Vec3, speed: number): void
+- jump(): void
+- pickUpFlag(flag: Flag): void
+- dropFlag(): void
+- useStamina(amount: number): boolean
+- recoverStamina(amount: number): void
+- takeDamage(amount: number): void
+- interact(target: Interactable): void
+- getForward(): Vec3
+- getRight(): Vec3
+
+چرخه حیات کاراکتر:
+- idle: ایستاده
+- walking: راه رفتن
+- running: دویدن
+- sprinting: دو سرعت (با مصرف استامینا)
+- flag_carrying: حمل پرچم (سرعت کمتر)
+- jumping: پرش
+- stumbling: سکندری خوردن
+- interacting: تعامل با NPC
+- cutscene: در حال کات‌سین
+
+═══════════════════════════════════════════
+بخش پنجم: کارخانه کاراکتر (src/character/CharacterFactory.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterFactory:
+
+وظیفه: تولید کاراکترها با ویژگی‌های منحصر به فرد.
+
+متدها:
+- createCharacter(type: CharacterType): Character
+- createMesh(type: CharacterType): CharacterMesh
+- createSkeleton(type: CharacterType): Skeleton
+- createAnimations(type: CharacterType): AnimationClip[]
+- createStats(type: CharacterType): CharacterStats
+
+شخصیت‌های قابل تولید:
+
+🔹 **سارا** (دختر ۱۷ ساله، دانش‌آموز)
+- ظاهر: موهای بلند مشکی، یونیفرم مدرسه (پیراهن سرمه‌ای با شلوار سرمه‌ای)، کفش ورزشی
+- قد: ۱۶۰ سانتی‌متر
+- انیمیشن‌های خاص: حرکت با کوله‌پشتی، تکان خوردن موها
+- توانایی ویژه: سرعت بالا، حرکت در جمعیت
+
+🔹 **حاج‌رضا** (پیرمرد ۷۲ ساله، جانباز)
+- ظاهر: موهای سفید کوتاه، ریش سفید، پیراهن ساده سفید، شلوار مشکی، عصا در دست چپ
+- قد: ۱۷۰ سانتی‌متر (خمیده)
+- انیمیشن‌های خاص: راه رفتن با عصا، حرکت کند
+- توانایی ویژه: کاریزمای بالا (جمعیت بیشتری دورش جمع می‌شود)
+- محدودیت: سرعت کمتر
+
+🔹 **مهدی** (مرد ۳۵ ساله، آتش‌نشان)
+- ظاهر: لباس آتش‌نشانی (نارنجی با نوارهای بازتاب)، کلاه ایمنی، دستکش
+- قد: ۱۸۵ سانتی‌متر
+- انیمیشن‌های خاص: حرکت با تجهیزات سنگین
+- توانایی ویژه: قدرت بالا، حمل پرچم‌های بزرگ
+- آیتم ویژه: چراغ قوه
+
+🔹 **فاطمه** (زن ۴۵ ساله، معلم)
+- ظاهر: چادر مشکی، عینک، کیف دستی
+- قد: ۱۶۵ سانتی‌متر
+- انیمیشن‌های خاص: راه رفتن با وقار
+- توانایی ویژه: مدیریت جمعیت، افزایش روحیه دیگران
+
+🔹 **یوسف** (پسر ۲۲ ساله، اسکیت‌باز)
+- ظاهر: تیشرت سفید، شلوار جین، کلاه کپ، اسکیت روی پا
+- قد: ۱۷۵ سانتی‌متر
+- انیمیشن‌های خاص: اسکیت‌سواری با پرچم
+- توانایی ویژه: سریع‌ترین کاراکتر، حرکات نمایشی
+- محدودیت: حمل پرچم سخت‌تر (اسکیت با پرچم)
+
+🔹 **دکتر نوری** (مرد ۵۰ ساله، روانشناس)
+- ظاهر: پیراهن سفید، کت قهوه‌ای، عینک گرد، کیف چرمی
+- قد: ۱۷۸ سانتی‌متر
+- انیمیشن‌های خاص: راه رفتن متفکرانه
+- توانایی ویژه: کاهش استرس، دیدن دیالوگ‌های مخفی
+
+═══════════════════════════════════════════
+بخش ششم: اسکلت‌بندی (src/character/Skeleton.ts)
+═══════════════════════════════════════════
+
+کلاس Skeleton:
+
+ساختار استخوان‌ها:
+
+Root
+├── Hips
+│   ├── Spine
+│   │   ├── Chest
+│   │   │   ├── Neck
+│   │   │   │   └── Head
+│   │   │   │       ├── Jaw
+│   │   │   │       ├── LeftEye
+│   │   │   │       └── RightEye
+│   │   │   ├── LeftShoulder
+│   │   │   │   └── LeftUpperArm
+│   │   │   │       └── LeftLowerArm
+│   │   │   │           └── LeftHand
+│   │   │   │               ├── LeftThumb
+│   │   │   │               ├── LeftIndex
+│   │   │   │               ├── LeftMiddle
+│   │   │   │               ├── LeftRing
+│   │   │   │               └── LeftPinky
+│   │   │   └── RightShoulder
+│   │   │       └── RightUpperArm
+│   │   │           └── RightLowerArm
+│   │   │               └── RightHand
+│   │   │                   ├── RightThumb
+│   │   │                   ├── RightIndex
+│   │   │                   ├── RightMiddle
+│   │   │                   ├── RightRing
+│   │   │                   └── RightPinky
+│   ├── LeftUpperLeg
+│   │   └── LeftLowerLeg
+│   │       └── LeftFoot
+│   │           └── LeftToes
+│   └── RightUpperLeg
+│       └── RightLowerLeg
+│           └── RightFoot
+│               └── RightToes
+
+تعداد استخوان‌ها: حدود ۵۰ استخوان
+
+کلاس Bone:
+- name: string
+- index: number
+- parent: Bone | null
+- children: Bone[]
+- bindPose: Mat4
+- inverseBindPose: Mat4
+- localTransform: Mat4
+- worldTransform: Mat4
+- localPosition: Vec3
+- localRotation: Quaternion
+- localScale: Vec3
+
+متدهای Skeleton:
+- constructor()
+- buildFromConfig(config: SkeletonConfig): void
+- getBone(name: string): Bone
+- update(): void
+  - محاسبه worldTransform برای هر استخوان (از ریشه به نوک)
+- getBoneMatrices(): Mat4[]
+  - آرایه ماتریس‌های نهایی برای GPU (skinning)
+- setBoneRotation(name: string, rotation: Quaternion): void
+- setBonePosition(name: string, position: Vec3): void
+- getBoneWorldPosition(name: string): Vec3
+
+═══════════════════════════════════════════
+بخش هفتم: سیستم انیمیشن (src/character/Animation.ts)
+═══════════════════════════════════════════
+
+کلاس AnimationClip:
+
+ساختار داده:
+- name: string
+- duration: number (ثانیه)
+- loop: boolean
+- keyframes: Map<string, Keyframe[]>
+  - هر استخوان یک آرایه keyframe دارد
+- events: AnimationEvent[]
+
+کلاس Keyframe:
+- time: number
+- position: Vec3 (اختیاری)
+- rotation: Quaternion
+- scale: Vec3 (اختیاری)
+
+متدها:
+- sample(time: number): Map<string, BoneTransform>
+  - برای هر استخوان، ترنسفورم را در زمان مشخص محاسبه کن
+  - استفاده از lerp برای موقعیت، slerp برای چرخش
+- addKeyframe(boneName: string, time: number, transform: BoneTransform): void
+- getDuration(): number
+
+کلاس AnimationPlayer:
+- constructor(skeleton: Skeleton)
+- play(clip: AnimationClip): void
+- stop(): void
+- pause(): void
+- resume(): void
+- setSpeed(speed: number): void
+- update(dt: number): void
+  - پیشبرد زمان
+  - نمونه‌برداری keyframes
+  - اعمال روی استخوان‌ها
+- getCurrentTime(): number
+- isFinished(): boolean
+- blendTo(clip: AnimationClip, duration: number): void
+
+کلاس AnimationBlender:
+- وظیفه: ترکیب نرم بین انیمیشن‌ها
+- addLayer(priority: number): AnimationLayer
+- setLayerWeight(layer: number, weight: number): void
+- blend(): Map<string, BoneTransform>
+  - ترکیب انیمیشن‌ها بر اساس وزن
+- متدهای خاص:
+  - blendUpperLower(upper: AnimationClip, lower: AnimationClip): void
+    (مثلاً بالا در حال حمل پرچم، پایین در حال راه رفتن)
+  - blendAdditive(base: AnimationClip, additive: AnimationClip, weight: number): void
+
+═══════════════════════════════════════════
+بخش هشتم: انیمیشن‌های اصلی
+═══════════════════════════════════════════
+
+هر انیمیشن به صورت پروسیجرال تولید می‌شود (بدون فایل خارجی):
+
+### 1. IdleAnimation (ایستاده)
+- مدت: ۲ ثانیه (لوپ)
+- تنفس ملایم: بالا و پایین رفتن قفسه سینه (amplitude: 0.02)
+- تکان سر: چرخش ملایم چپ و راست (۵ درجه)
+- جابجایی وزن: بین دو پا
+- پلک زدن: هر ۳ تا ۶ ثانیه
+
+### 2. WalkAnimation (راه رفتن)
+- مدت: ۱ ثانیه (لوپ)
+- گام‌ها: ۱۲۰ گام در دقیقه
+- نوسان بازوها (مخالف پاها)
+- چرخش لگن
+- بالا و پایین رفتن سر (bob)
+- حرکت زانوها
+- چرخش طبیعی پاها
+
+### 3. RunAnimation (دویدن)
+- مدت: ۰.۶ ثانیه (لوپ)
+- گام‌ها: ۱۸۰ گام در دقیقه
+- نوسان بیشتر بازوها
+- خم شدن بدن به جلو
+- ارتفاع بیشتر زانوها
+- تکان بیشتر سر
+- تنفس سریع‌تر
+
+### 4. SprintAnimation (دو سرعت)
+- مدت: ۰.۴ ثانیه (لوپ)
+- گام‌ها: ۲۲۰ گام در دقیقه
+- خم شدن شدید بدن
+- نوسان حداکثری بازوها
+- انیمیشن خستگی تدریجی
+- سر بالا (نگاه به جلو)
+
+### 5. FlagCarryAnimation (حمل پرچم)
+- مدت: ۱.۲ ثانیه (لوپ)
+- دست راست بالا نگه‌داشتن میله
+- خم شدن بدن به سمت مخالف (برای تعادل)
+- انیمیشن تطبیقی با فیزیک پرچم
+- واکنش به وزش باد (جسم خم می‌شود)
+- دست چپ برای تعادل
+
+### 6. JumpAnimation (پرش)
+- مدت: ۰.۸ ثانیه (بدون لوپ)
+- فاز خم شدن زانو (۰.۲ ثانیه)
+- فاز پرش (۰.۳ ثانیه)
+- فاز اوج (۰.۱ ثانیه)
+- فاز فرود با خم شدن زانو (۰.۲ ثانیه)
+
+### 7. StumbleAnimation (سکندری خوردن)
+- مدت: ۱.۵ ثانیه (بدون لوپ)
+- تکان ناگهانی بدن
+- تلاش برای حفظ تعادل
+- تکان بازوها
+- بازگشت به حالت عادی
+
+### 8. EmotionalAnimation (انیمیشن احساسی)
+- چند حالت:
+  - گریه: پایین آمدن سر، تکان شانه‌ها
+  - خنده: بالا رفتن دست‌ها، تکان سر
+  - تعجب: بالا رفتن ابروها، دست روی دهان
+  - تأکید: تکان دست‌ها هنگام صحبت
+
+متدهای هر کلاس انیمیشن:
+- static generate(): AnimationClip
+  - تولید پروسیجرال تمام keyframes
+- static getClip(skeleton: Skeleton): AnimationClip
+- private generateKeyframes(): void
+
+═══════════════════════════════════════════
+بخش نهم: کنترل کاراکتر (src/character/CharacterController.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterController:
+
+وظیفه: مدیریت حرکت کاراکتر با ورودی کاربر.
+
+متدها:
+- constructor(character: Character, camera: Camera)
+- update(dt: number, input: InputData): void
+
+الگوریتم حرکت:
+1. خواندن ورودی:
+   - WASD برای حرکت
+   - ماوس برای چرخش دوربین
+   - Shift برای دویدن
+   - Ctrl برای دو سرعت (مصرف استامینا)
+   - Space برای پرش
+   - E برای تعامل
+   - Q برای برداشتن/انداختن پرچم
+
+2. محاسبه جهت حرکت:
+   - forward = دوربین.forward (در صفحه افقی)
+   - right = دوربین.right
+   - moveDir = forward * W + right * D - forward * S - right * A
+   - normalize
+
+3. محاسبه سرعت:
+   - اگر W فقط: walk
+   - اگر Shift: run
+   - اگر Ctrl: sprint (اگر استامینا کافی باشد)
+   - اگر حامل پرچم: سرعت * FLAG_CARRY_SPEED_FACTOR
+
+4. اعمال حرکت:
+   - velocity = lerp(velocity, targetVelocity, acceleration * dt)
+   - position += velocity * dt
+
+5. چرخش کاراکتر:
+   - کاراکتر رو به جهت حرکت بچرخد
+   - با سرعت چرخش مشخص
+
+6. تشخیص برخورد:
+   - با ساختمان‌ها (بر اساس AABB)
+   - با دیوارها
+   - اسلاید روی دیوارها
+
+7. جاذبه:
+   - اگر روی زمین نیست: velocity.y += gravity * dt
+   - اگر به زمین رسید: velocity.y = 0، onGround = true
+
+8. پرش:
+   - اگر onGround و Space فشرده: velocity.y = jumpVelocity
+
+مدیریت استامینا:
+- در حالت sprint: مصرف ۲۰ در ثانیه
+- در حالت run با پرچم: مصرف ۵ در ثانیه
+- در حالت idle: بازیابی ۱۰ در ثانیه
+- در حالت walk: بازیابی ۳ در ثانیه
+- اگر استامینا صفر شود: به walk برگردد
+
+═══════════════════════════════════════════
+بخش دهم: ماشین حالت کاراکتر (src/character/CharacterStateMachine.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterStateMachine:
+
+حالت‌ها:
+- IdleState
+- WalkingState
+- RunningState
+- SprintingState
+- FlagCarryState
+- JumpingState
+- FallingState
+- LandingState
+- StumblingState
+- InteractingState
+- CutsceneState
+- DeadState (برای آینده)
+
+هر State:
+- enter(character: Character): void
+- update(character: Character, dt: number, input: InputData): void
+- exit(character: Character): void
+- canTransitionTo(state: CharacterState): boolean
+
+انتقال حالت‌ها:
+- Idle → Walking (حرکت)
+- Walking → Running (Shift)
+- Running → Sprinting (Ctrl + استامینا)
+- هر حالت → Jumping (Space)
+- Jumping → Falling
+- Falling → Landing
+- Landing → Idle/Walking/Running
+- هر حالت → FlagCarryState (Q نزدیک پرچم)
+- FlagCarryState → هر حالت (Q دوباره)
+- هر حالت → Interacting (E نزدیک NPC)
+
+متدها:
+- constructor(character: Character)
+- changeState(newState: CharacterState): void
+- update(dt: number, input: InputData): void
+- getCurrentState(): CharacterState
+
+═══════════════════════════════════════════
+بخش یازدهم: حمل پرچم (src/character/FlagCarrier.ts)
+═══════════════════════════════════════════
+
+کلاس FlagCarrier:
+
+وظیفه: مدیریت تعامل کاراکتر با پرچم.
+
+متدها:
+- constructor(character: Character)
+- pickUpFlag(flag: Flag): void
+  - اتصال میله پرچم به دست راست کاراکتر
+  - تغییر وضعیت کاراکتر به flag_carrying
+  - کاهش سرعت
+  - فعال کردن انیمیشن FlagCarryAnimation
+  - اتصال فیزیک پرچم به موقعیت دست
+
+- dropFlag(): void
+  - جدا کردن پرچم از دست
+  - بازگشت به حالت عادی
+  - پرچم روی زمین بماند
+
+- update(dt: number): void
+  - به‌روزرسانی موقعیت میله پرچم
+  - محاسبه نیروی باد روی کاراکتر
+  - اگر باد شدید: کج شدن کاراکتر
+  - اگر خستگی زیاد: کاهش ارتفاع میله
+  - اگر خستگی خیلی زیاد: انیمیشن stumble
+
+- calculateWindEffect(windVector: Vec3, windStrength: number): void
+  - محاسبه نیروی باد روی پرچم
+  - انتقال این نیرو به کاراکتر
+  - کج شدن کاراکتر در جهت باد
+  - کاهش سرعت در باد شدید
+
+- getFlagPosition(): Vec3
+  - موقعیت دست راست کاراکتر
+  - برای اتصال فیزیک پرچم
+
+تعامل با سیستم صوتی:
+- هنگام برداشتن پرچم: صدای "بلند کردن"
+- هنگام حمل: صدای پارچه قوی‌تر
+- هنگام افتادن پرچم: صدای "افتادن"
+
+═══════════════════════════════════════════
+بخش دوازدهم: آمار کاراکتر (src/character/CharacterStats.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterStats:
+
+ساختار:
+- stamina: number (0 تا 100)
+- strength: number (0 تا 100)
+- speed: number (0 تا 100)
+- charisma: number (0 تا 100)
+
+متدها:
+- constructor(stats: StatsConfig)
+- getStamina(): number
+- useStamina(amount: number): boolean
+  - کم کردن استامینا
+  - اگر صفر شد: false برگردان
+- recoverStamina(amount: number): void
+- getMovementSpeed(baseSpeed: number): number
+  - تعدیل سرعت بر اساس آمار
+- getCharismaRadius(): number
+  - شعاعی که جمعیت جذب می‌شود
+- getFlagCarryStrength(): number
+  - توانایی حمل پرچم‌های بزرگ
+
+═══════════════════════════════════════════
+بخش سیزدهم: موجودی کاراکتر (src/character/CharacterInventory.ts)
+═══════════════════════════════════════════
+
+کلاس CharacterInventory:
+
+وظیفه: مدیریت آیتم‌های کاراکتر.
+
+آیتم‌های ممکن:
+- پرچم‌های مختلف (دستی، متوسط، بزرگ)
+- چراغ قوه (برای مهدی)
+- عصا (برای حاج‌رضا)
+- کوله‌پشتی (برای سارا)
+- کتاب (برای دکتر نوری)
+- اسکیت (برای یوسف)
+
+متدها:
+- constructor()
+- addItem(item: Item): void
+- removeItem(item: Item): void
+- hasItem(itemType: string): boolean
+- useItem(item: Item): void
+- getActiveItem(): Item | null
+- setActiveItem(item: Item): void
+
+═══════════════════════════════════════════
+بخش چهاردهم: مدل‌های پروسیجرال
+═══════════════════════════════════════════
+
+کلاس BaseCharacter (src/character/models/BaseCharacter.ts):
+
+ساختار پایه بدن انسان:
+
+سر:
+- شکل کره کشیده (ellipsoid)
+- گردن استوانه‌ای
+- موها: لایه‌ای از مثلث‌ها با شکل‌های مختلف
+- چشم‌ها: دو کره سفید با مردمک مشکی
+- دهان: خط یا منحنی
+
+بدن:
+- قفسه سینه: مکعب با لبه‌های گرد
+- شکم: مکعب کوچک‌تر
+- لگن: مکعب پهن
+
+دست‌ها:
+- بازو: استوانه
+- ساعد: استوانه نازک‌تر
+- دست: مکعب با انگشت‌ها
+
+پاها:
+- ران: استوانه
+- ساق: استوانه نازک‌تر
+- پا: مکعب باریک
+
+کلاس‌های اختصاصی:
+
+### Sara (src/character/models/Sara.ts):
+- موهای بلند مشکی (mesh جداگانه، انیمیشن فیزیک مو)
+- یونیفرم مدرسه: پیراهن سرمه‌ای با یقه سفید
+- شلوار سرمه‌ای
+- کفش ورزشی سفید
+- کوله‌پشتی صورتی (اختیاری)
+- چشم‌های قهوه‌ای
+- چهره جوان
+
+### HajReza (src/character/models/HajReza.ts):
+- موهای سفید کوتاه
+- ریش سفید کامل
+- صورت چروکیده (با تکسچر نرمال مپ)
+- پیراهن سفید ساده
+- شلوار مشکی گشاد
+- کفش چرمی قهوه‌ای
+- عصای چوبی (دست چپ)
+- انگشتر عقیق (دست راست)
+- قامت کمی خمیده
+
+### Mehdi (src/character/models/Mehdi.ts):
+- صورت تراشیده
+- لباس آتش‌نشانی نارنجی
+- نوارهای بازتاب روی لباس (emissive)
+- کلاه ایمنی زرد
+- دستکش مشکی
+- چکمه‌های سیاه بلند
+- بدنی قوی و عضلانی
+
+### Fatemeh (src/character/models/Fatemeh.ts):
+- چادر مشکی (با فیزیک پارچه ساده)
+- صورت با عینک
+- لباس زیر چادر (رنگ تیره)
+- کیف دستی چرمی
+- کفش ساده مشکی
+
+### Yousef (src/character/models/Yousef.ts):
+- تیشرت سفید با طرح
+- شلوار جین آبی
+- کلاه کپ قرمز (برعکس)
+- اسکیت سیاه با چرخ‌های رنگی
+- دستبند
+- موی ژل‌زده
+
+### DrNouri (src/character/models/DrNouri.ts):
+- عینک گرد با فریم طلایی
+- کت قهوه‌ای
+- پیراهن سفید زیر کت
+- شلوار خاکستری
+- کفش رسمی
+- کیف چرمی قهوه‌ای
+- موهای جوگندمی
+- ریش کوتاه
+
+متدهای هر کلاس:
+- static generate(): CharacterModel
+- private buildHead(): Mesh
+- private buildBody(): Mesh
+- private buildArms(): Mesh
+- private buildLegs(): Mesh
+- private buildClothing(): Mesh
+- private buildAccessories(): Mesh
+- private generateSkinTexture(): Texture
+- private generateClothingTexture(): Texture
+
+═══════════════════════════════════════════
+بخش پانزدهم: تکسچرهای کاراکتر
+═══════════════════════════════════════════
+
+تولید پروسیجرال تکسچرها:
+
+1. **پوست صورت**:
+   - اندازه: 512x512
+   - رنگ پایه: تن پوست ایرانی
+   - نویز برای تنوع
+   - چین و چروک برای حاج‌رضا
+   - سایه‌های طبیعی
+
+2. **لباس‌ها**:
+   - اندازه: 256x256
+   - الگوهای مختلف: راه‌راه، چهارخانه، ساده
+   - رنگ‌های مختلف
+   - دکمه‌ها و زیپ‌ها
+
+3. **مو**:
+   - اندازه: 256x256
+   - خطوط مو با نویز
+   - رنگ‌های مختلف
+   - درخشندگی
+
+4. **چشم‌ها**:
+   - اندازه: 128x128
+   - سفیدی + عنبیه رنگی + مردمک
+   - جزئیات iris
+
+متدها:
+- static createSkinTexture(type: 'young'|'old'|'male'|'female'): Texture
+- static createClothingTexture(type: string): Texture
+- static createHairTexture(color: string): Texture
+- static createEyeTexture(color: string): Texture
+
+═══════════════════════════════════════════
+بخش شانزدهم: شیدرهای کاراکتر
+═══════════════════════════════════════════
+
+فایل character.vert.wgsl:
+- ورودی: موقعیت رأس، نرمال، UV، وزن‌های استخوان، ایندکس‌های استخوان
+- Uniform: مدل، دید، تصویر
+- Uniform: ۵۰ ماتریس استخوان (bone matrices)
+- محاسبه Skinning:
+  - برای هر رأس: جمع ماتریس استخوان‌ها با وزن
+  - maximum 4 bones per vertex
+- خروجی: موقعیت کلیپ، نرمال جهانی، UV
+
+فایل character.frag.wgsl:
+- نمونه‌برداری از تکسچر (diffuse)
+- نمونه‌برداری از نرمال مپ (اختیاری)
+- محاسبه نورپردازی:
+  - Lambert diffuse
+  - Blinn-Phong specular
+  - Subsurface scattering ساده برای پوست
+  - Fresnel برای مو و چشم
+- سایه‌ها
+- مه
+- Rim lighting برای حس سینمایی
+
+فایل skinning.wgsl (include):
+- توابع کمکی برای skinning
+- محاسبه وزن‌ها
+- محدودسازی تعداد استخوان‌ها
+
+═══════════════════════════════════════════
+بخش هفدهم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن characterManager: CharacterManager
+   - در init(): مقداردهی اولیه کاراکتر
+   - در update(): characterManager.update()
+   - در render(): characterManager.render()
+
+2. در src/main.ts:
+   - ساخت CharacterManager
+   - قرار دادن کاراکتر در نقطه شروع
+   - اتصال دوربین به کاراکتر (سوم‌شخص)
+   - تنظیم کنترل‌های جدید:
+     - WASD: حرکت
+     - ماوس: چرخش دوربین
+     - Shift: دویدن
+     - Ctrl: دو سرعت
+     - Space: پرش
+     - E: تعامل با NPC/اشیاء
+     - Q: برداشتن/انداختن پرچم
+     - C: تغییر دوربین (سوم‌شخص/اول‌شخص)
+     - T: تغییر کاراکتر (در حالت تست)
+
+3. در src/renderer/WebGPURenderer.ts:
+   - اضافه کردن characterPipeline
+   - اضافه کردن shadow pipeline برای کاراکتر
+   - تنظیم shadow map برای کاراکتر
+
+4. در src/world/WorldManager.ts:
+   - افزودن کاراکترهای NPC در خیابان‌ها
+   - تنظیم AI ساده برای NPCها
+
+5. در src/audio/AudioManager.ts:
+   - اضافه کردن صداهای کاراکتر:
+     - قدم‌ها (بر اساس سطح)
+     - تنفس (بر اساس سرعت)
+     - پرش و فرود
+     - خستگی
+     - تعامل
+
+6. در src/ui/HUD.ts:
+   - نوار استامینا
+   - نام کاراکتر
+   - آیکون پرچم (اگر حمل می‌شود)
+   - نشانگر تعامل (E برای تعامل)
+
+═══════════════════════════════════════════
+بخش هجدهم: منوی انتخاب کاراکتر
+═══════════════════════════════════════════
+
+کلاس CharacterSelectMenu:
+
+هدف: نمایش کاراکترها و انتخاب توسط بازیکن.
+
+طراحی:
+- صفحه تمام‌صفحه با پس‌زمینه تار
+- چرخ فلک (carousel) از کاراکترها
+- هر کاراکتر با انیمیشن idle
+- چرخش با کلیدهای چپ/راست
+- اطلاعات کاراکتر:
+  - نام و سن
+  - شغل
+  - داستان کوتاه
+  - آمار (stamina، strength، speed، charisma)
+  - قابلیت ویژه
+- دکمه "انتخاب" در وسط
+- انیمیشن نرم بین کاراکترها
+
+متدها:
+- constructor(characters: Character[])
+- show(): Promise<Character>
+  - نمایش منو
+  - صبر برای انتخاب
+  - برگرداندن کاراکتر انتخاب‌شده
+- hide(): void
+- update(dt: number): void
+  - چرخش کاراکتر نمایشی
+  - انیمیشن idle
+
+═══════════════════════════════════════════
+بخش نوزدهم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام مدل‌ها پروسیجرال تولید شوند. هیچ فایل خارجی نباشد.
+2. حداکثر تعداد استخوان: ۶۴ (برای سازگاری با GPU)
+3. حداکثر وزن هر رأس: ۴ استخوان
+4. انیمیشن‌ها در فریم‌ریت ۳۰ تولید شوند.
+5. فیزیک مو و لباس با شبیه‌سازی ساده Verlet.
+6. سایه کاراکتر با shadow map.
+7. از تکنیک Instanced Rendering برای NPCها استفاده شود.
+8. حداکثر تعداد NPC: ۵۰
+9. عملکرد: ۶۰ فریم با ۱ کاراکتر بازیکن + ۲۰ NPC.
+10. تمام کامنت‌ها به فارسی.
+11. بدون "any" و "@ts-ignore".
+12. تایپ‌های کامل TypeScript.
+13. مدیریت حافظه: کش کردن مش‌ها و انیمیشن‌ها.
+14. هر فایل حداکثر ۵۰۰ خط.
+
+═══════════════════════════════════════════
+بخش بیستم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. منوی انتخاب کاراکتر ظاهر شود:
+   - ۶ کاراکتر با چرخش در چرخ فلک
+   - اطلاعات هر کاراکتر نمایش داده شود
+   - انتخاب با Enter یا کلیک
+3. بعد از انتخاب:
+   - کاراکتر در خیابان ظاهر شود
+   - دوربین سوم‌شخص کاراکتر را دنبال کند
+   - انیمیشن idle پخش شود
+4. کنترل‌ها کار کنند:
+   - WASD: حرکت کاراکتر
+   - ماوس: چرخش دوربین
+   - Shift: دویدن
+   - Ctrl: دو سرعت (استامینا کم شود)
+   - Space: پرش
+   - Q: برداشتن پرچم (اگر نزدیک پرچم باشد)
+   - E: تعامل با NPC (اگر نزدیک باشد)
+5. وقتی پرچم را برمی‌دارد:
+   - پرچم به دست راست وصل شود
+   - انیمیشن FlagCarry پخش شود
+   - سرعت کاراکتر کم شود
+   - پرچم در باد تکان بخورد
+   - صدای پرچم قوی‌تر شود
+6. استامینا درست کار کند:
+   - با دویدن کم شود
+   - با ایستادن بازیابی شود
+   - نوار استامینا در HUD نمایش داده شود
+7. همه چیز روان با ۶۰ فریم
+8. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

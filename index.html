@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>علم‌دار | ۲۰۰ شب حماسه</title>
+    <meta
+      name="description"
+      content="موتور بازی سه‌بعدی تحت وب علم‌دار با شبیه‌سازی فیزیک واقعی پارچه، رندرر WebGPU و پشتیبان WebGL2 بدون وابستگی خارجی."
+    />
+    <meta property="og:title" content="علم‌دار | ۲۰۰ شب حماسه" />
+    <meta
+      property="og:description"
+      content="موتور بازی سه‌بعدی تحت وب علم‌دار با شبیه‌سازی فیزیک واقعی پارچه، رندرر WebGPU و پشتیبان WebGL2 بدون وابستگی خارجی."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#0a0a14" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="صحنه سه‌بعدی بازی علم‌دار"></canvas>
+
+    <div id="ui-overlay" aria-live="polite"></div>
+
+    <div id="loading-screen" role="status" aria-label="در حال بارگذاری بازی علم‌دار">
+      <div class="loading-content">
+        <div class="loading-flag-pole-wrap" aria-hidden="true">
+          <div class="loading-pole"></div>
+          <div class="loading-flag">
+            <div class="flag-wave-slice slice-1"></div>
+            <div class="flag-wave-slice slice-2"></div>
+            <div class="flag-wave-slice slice-3"></div>
+            <div class="flag-wave-slice slice-4"></div>
+            <div class="flag-wave-slice slice-5"></div>
+            <div class="flag-wave-slice slice-6"></div>
+            <div class="flag-wave-slice slice-7"></div>
+            <div class="flag-wave-slice slice-8"></div>
+            <div class="flag-wave-slice slice-9"></div>
+            <div class="flag-wave-slice slice-10"></div>
+          </div>
+        </div>
+        <h1 class="loading-title">علم‌دار | در حال بارگذاری...</h1>
+        <p id="loading-status-text" class="loading-subtitle">آماده‌سازی موتور سه‌بعدی...</p>
+        <div class="loading-progress-track">
+          <div id="loading-progress-bar" class="loading-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

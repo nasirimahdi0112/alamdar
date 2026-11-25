@@ -1,0 +1,1120 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ (رندر WebGPU)، ۲ (سیستم صوتی)، ۳ (محیط شهری) و ۴ (سیستم کاراکتر) ساخته شده‌اند.
+اکنون فاز ۵ را اضافه کن: سیستم جمعیت پیشرفته با قابلیت رندر ۱۰,۰۰۰+ نفر،
+هوش مصنوعی رفتار جمعی، و سیستم روحیه ملی.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── crowd/
+│   ├── CrowdManager.ts
+│   ├── CrowdSystem.ts
+│   ├── CrowdEntity.ts
+│   ├── CrowdSpawner.ts
+│   ├── CrowdAI.ts
+│   ├── CrowdBehavior.ts
+│   ├── CrowdFormation.ts
+│   ├── CrowdFlow.ts
+│   ├── CrowdInteraction.ts
+│   ├── CrowdMorale.ts
+│   ├── CrowdChant.ts
+│   ├── CrowdAnimation.ts
+│   ├── CrowdPathfinding.ts
+│   ├── CrowdDensity.ts
+│   ├── CrowdInfluence.ts
+│   ├── CrowdEvent.ts
+│   └── types.ts
+├── crowd/behaviors/
+│   ├── WanderBehavior.ts
+│   ├── FollowBehavior.ts
+│   ├── GatherBehavior.ts
+│   ├── MarchBehavior.ts
+│   ├── ChantBehavior.ts
+│   ├── CelebrateBehavior.ts
+│   ├── DisperseBehavior.ts
+│   └── ReactBehavior.ts
+├── crowd/appearances/
+│   ├── CrowdAppearanceGenerator.ts
+│   ├── MaleAppearance.ts
+│   ├── FemaleAppearance.ts
+│   ├── ChildAppearance.ts
+│   ├── ElderAppearance.ts
+│   └── ClothingVariations.ts
+├── renderer/
+│   ├── InstancedRenderer.ts
+│   ├── shaders/
+│   │   ├── crowd.vert.wgsl
+│   │   ├── crowd.frag.wgsl
+│   │   ├── crowd_shadow.vert.wgsl
+│   │   └── impostor.vert.wgsl
+│   └── CrowdImpostorSystem.ts
+├── config/
+│   └── crowdConfig.ts
+└── ui/
+    ├── CrowdCounter.ts
+    └── MoraleMeter.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی جمعیت (src/config/crowdConfig.ts)
+═══════════════════════════════════════════
+
+const CROWD_CONFIG = {
+  // تنظیمات کلی
+  GENERAL: {
+    MAX_CROWD_SIZE: 10000,        // حداکثر تعداد افراد
+    INITIAL_CROWD_SIZE: 50,       // تعداد اولیه
+    SPAWN_RATE: 10,               // تعداد افراد در ثانیه (حداکثر)
+    DESPAWN_DISTANCE: 300,        // فاصله حذف (متر)
+    UPDATE_RATE: 0.1,             // نرخ به‌روزرسانی AI (ثانیه)
+  },
+  
+  // تنظیمات رندر
+  RENDERING: {
+    HIGH_DETAIL_DISTANCE: 30,     // فاصله مدل کامل (متر)
+    MEDIUM_DETAIL_DISTANCE: 80,
+    LOW_DETAIL_DISTANCE: 150,
+    IMPOSTOR_DISTANCE: 300,       // فاصله بیلبورد
+    MAX_VISIBLE: 5000,            // حداکثر افراد قابل مشاهده
+    INSTANCE_BATCH_SIZE: 1000,    // اندازه دسته‌های Instancing
+    ANIMATION_BLEND_COUNT: 8,     // تعداد انیمیشن‌های قابل ترکیب
+  },
+  
+  // تنظیمات رفتار
+  BEHAVIOR: {
+    WANDER_RADIUS: 50,            // شعاع پرسه (متر)
+    FOLLOW_DISTANCE: 3,           // فاصله دنبال کردن
+    GATHER_RADIUS: 20,            // شعاع تجمع
+    MARCH_SPEED: 1.5,             // سرعت راهپیمایی (متر/ثانیه)
+    REACTION_RADIUS: 10,          // شعاع واکنش
+    INFLUENCE_RADIUS: 15,         // شعاع تأثیر
+  },
+  
+  // تنظیمات روحیه
+  MORALE: {
+    INITIAL_MORALE: 50,           // روحیه اولیه (0-100)
+    MORALE_BOOST_RATE: 0.5,       // افزایش روحیه در ثانیه
+    MORALE_DECAY_RATE: 0.2,       // کاهش روحیه در ثانیه
+    CHARISMA_MULTIPLIER: 2.0,     // ضریب کاریزمای بازیکن
+    CHANT_BOOST: 5,               // افزایش روحیه با شعار
+    FLAG_BOOST: 10,               // افزایش روحیه با پرچم
+  },
+  
+  // تنظیمات شعار
+  CHANT: {
+    CHANT_INTERVAL: [15, 45],     // فاصله بین شعارها (ثانیه)
+    CHANT_DURATION: 10,           // مدت هر شعار (ثانیه)
+    CHANT_THRESHOLD: 50,          // حداقل تعداد برای شروع شعار
+    PROPAGATION_SPEED: 5,         // سرعت انتشار شعار (نفر/ثانیه)
+    CHANT_RADIUS: 30,             // شعاع شنیدن شعار
+  },
+  
+  // انواع افراد
+  CROWD_TYPES: {
+    MALE_YOUNG:    { weight: 0.25, height: [1.70, 1.85], speed: [1.3, 1.7] },
+    MALE_MIDDLE:   { weight: 0.20, height: [1.65, 1.80], speed: [1.2, 1.5] },
+    MALE_ELDER:    { weight: 0.10, height: [1.60, 1.75], speed: [0.8, 1.2] },
+    FEMALE_YOUNG:  { weight: 0.20, height: [1.55, 1.70], speed: [1.2, 1.6] },
+    FEMALE_MIDDLE: { weight: 0.15, height: [1.55, 1.65], speed: [1.1, 1.4] },
+    FEMALE_ELDER:  { weight: 0.05, height: [1.50, 1.65], speed: [0.7, 1.1] },
+    CHILD:         { weight: 0.05, height: [1.20, 1.50], speed: [1.0, 1.5] },
+  },
+  
+  // لباس‌ها
+  CLOTHING: {
+    COLORS: [
+      [0.2, 0.2, 0.2],  // مشکی
+      [0.3, 0.3, 0.5],  // سرمه‌ای
+      [0.4, 0.4, 0.4],  // خاکستری
+      [0.5, 0.3, 0.2],  // قهوه‌ای
+      [0.2, 0.4, 0.2],  // سبز تیره
+      [0.6, 0.6, 0.6],  // خاکستری روشن
+    ],
+    STYLES: ['casual', 'formal', 'traditional', 'religious'],
+  },
+};
+
+export default CROWD_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر جمعیت (src/crowd/CrowdManager.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdManager:
+
+وظیفه: مدیریت کل سیستم جمعیت.
+
+ساختار:
+- crowdSystem: CrowdSystem
+- spawner: CrowdSpawner
+- ai: CrowdAI
+- morale: CrowdMorale
+- renderer: InstancedRenderer
+- playerCharacter: Character
+- worldManager: WorldManager
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - ساخت سیستم‌های زیرمجموعه
+  - تولید ظاهرهای مختلف
+  - آماده‌سازی Instancing
+- update(dt: number): void
+  - به‌روزرسانی AI (با نرخ پایین‌تر)
+  - به‌روزرسانی رفتارها
+  - به‌روزرسانی روحیه
+  - مدیریت spawn/despawn
+  - به‌روزرسانی انیمیشن‌ها
+- render(renderPass: GPURenderPassEncoder, camera: Camera): void
+  - مرتب‌سازی افراد بر اساس فاصله
+  - رندر با LOD
+  - رندر Impostor برای افراد دور
+- renderShadow(shadowPass: GPURenderPassEncoder): void
+- getCrowdCount(): number
+- getCrowdDensity(position: Vec3): number
+- getAverageMorale(): number
+- triggerEvent(event: CrowdEvent): void
+- dispose(): void
+
+مدیریت چرخه حیات:
+- افراد وارد می‌شوند (از لبه‌های نقشه)
+- به سمت میدان مرکزی حرکت می‌کنند
+- در تجمع شرکت می‌کنند
+- گاهی خارج می‌شوند (به سمت خانه)
+- افراد جدید جایگزین می‌شوند
+
+═══════════════════════════════════════════
+بخش چهارم: سیستم جمعیت (src/crowd/CrowdSystem.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdSystem:
+
+وظیفه: نگهداری و مدیریت تمام افراد جمعیت.
+
+ساختار داده:
+- entities: CrowdEntity[]
+- spatialHash: SpatialHash
+- entityPool: CrowdEntity[]
+
+کلاس SpatialHash:
+- تقسیم جهان به سلول‌های ۱۰x۱۰ متر
+- هر فرد در یک سلول قرار می‌گیرد
+- جستجوی سریع افراد نزدیک
+- متدها:
+  - insert(entity: CrowdEntity): void
+  - remove(entity: CrowdEntity): void
+  - query(position: Vec3, radius: number): CrowdEntity[]
+  - update(entity: CrowdEntity): void
+
+متدهای CrowdSystem:
+- constructor(maxEntities: number)
+- spawn(type: CrowdType, position: Vec3): CrowdEntity
+- despawn(entity: CrowdEntity): void
+- getEntity(id: number): CrowdEntity | null
+- getEntitiesInRadius(position: Vec3, radius: number): CrowdEntity[]
+- getEntitiesInFrustum(camera: Camera): CrowdEntity[]
+- update(dt: number): void
+- clear(): void
+
+مدیریت حافظه:
+- Object Pooling برای افراد
+- بافرهای از پیش اختصاص‌یافته
+- بدون تخصیص حافظه در حلقه اصلی
+
+═══════════════════════════════════════════
+بخش پنجم: موجودیت جمعیت (src/crowd/CrowdEntity.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdEntity:
+
+ساختار:
+- id: number
+- type: CrowdType
+- appearance: CrowdAppearance
+- position: Vec3
+- velocity: Vec3
+- rotation: number
+- speed: number
+- state: CrowdState
+- behavior: CrowdBehavior
+- animation: CrowdAnimationState
+- morale: number (0-100)
+- influence: number (تأثیر بر دیگران)
+- target: Vec3 | null
+- flags: EntityFlags
+
+کلاس CrowdAppearance:
+- height: number
+- bodyType: 'slim' | 'average' | 'heavy'
+- skinColor: Vec3
+- hairColor: Vec3
+- hairStyle: number
+- clothingColor: Vec3
+- clothingStyle: string
+- accessories: string[] (عینک، کلاه، کیف)
+
+حالت‌های فرد:
+- WANDERING: پرسه زدن
+- FOLLOWING: دنبال کردن رهبر
+- GATHERING: تجمع
+- MARCHING: راهپیمایی
+- CHANTING: شعار دادن
+- CELEBRATING: جشن گرفتن
+- RESTING: استراحت
+- DISPERSING: پراکنده شدن
+- REACTING: واکنش به رویداد
+
+متدها:
+- constructor(id: number, type: CrowdType)
+- init(appearance: CrowdAppearance): void
+- update(dt: number): void
+- setState(state: CrowdState): void
+- setBehavior(behavior: CrowdBehavior): void
+- setTarget(target: Vec3): void
+- updateAnimation(dt: number): void
+- applyForce(force: Vec3): void
+- avoidCollision(neighbors: CrowdEntity[]): void
+- reset(): void (برای بازگشت به Pool)
+
+═══════════════════════════════════════════
+بخش ششم: هوش مصنوعی جمعیت (src/crowd/CrowdAI.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdAI:
+
+وظیفه: تصمیم‌گیری برای رفتار افراد.
+
+الگوریتم تصمیم‌گیری:
+
+1. **دریافت اطلاعات محیط**:
+   - موقعیت بازیکن
+   - موقعیت پرچم
+   - تراکم جمعیت اطراف
+   - روحیه کلی
+   - رویدادهای فعال
+
+2. **ارزیابی وضعیت**:
+   - فاصله تا تجمع اصلی
+   - فاصله تا بازیکن
+   - روحیه شخصی
+   - خستگی (بر اساس مدت حضور)
+
+3. **انتخاب رفتار**:
+   - اگر نزدیک تجمع اصلی: GATHERING یا CHANTING
+   - اگر دور از تجمع: WANDERING به سمت تجمع
+   - اگر بازیکن نزدیک: FOLLOWING
+   - اگر روحیه بالا: CELEBRATING
+   - اگر رویداد خاص: REACTING
+   - اگر خسته: RESTING یا DISPERSING
+
+4. **محاسبه حرکت**:
+   - جهت هدف
+   - اجتناب از برخورد با دیگران
+   - اجتناب از موانع
+   - تنظیم سرعت
+
+متدها:
+- constructor(crowdSystem: CrowdSystem)
+- update(dt: number, playerPosition: Vec3, flagPosition: Vec3): void
+- evaluateEntity(entity: CrowdEntity): void
+- chooseBehavior(entity: CrowdEntity): CrowdBehavior
+- calculateMovement(entity: CrowdEntity): Vec3
+- avoidCollisions(entity: CrowdEntity, neighbors: CrowdEntity[]): Vec3
+- followLeader(entity: CrowdEntity, leader: Vec3): Vec3
+- joinCrowd(entity: CrowdEntity, crowdCenter: Vec3): Vec3
+
+سیستم اولویت‌بندی:
+- هر رفتار یک اولویت دارد
+- رفتار با بالاترین اولویت انتخاب می‌شود
+- انتقال نرم بین رفتارها (blending)
+
+═══════════════════════════════════════════
+بخش هفتم: رفتارهای جمعیت (src/crowd/behaviors/)
+═══════════════════════════════════════════
+
+کلاس پایه CrowdBehavior:
+- enter(entity: CrowdEntity): void
+- update(entity: CrowdEntity, dt: number): void
+- exit(entity: CrowdEntity): void
+- canInterrupt(): boolean
+- getPriority(): number
+
+### 1. WanderBehavior (پرسه زدن):
+- اولویت: ۱ (کمترین)
+- حرکت تصادفی در شعاع مشخص
+- توقف‌های تصادفی
+- نگاه به اطراف
+- انیمیشن: Walk
+
+### 2. FollowBehavior (دنبال کردن):
+- اولویت: ۵
+- دنبال کردن بازیکن یا رهبر
+- حفظ فاصله مشخص
+- حرکت در کنار دیگران
+- انیمیشن: Walk یا Run
+
+### 3. GatherBehavior (تجمع):
+- اولویت: ۷
+- حرکت به سمت مرکز تجمع
+- ایستادن در کنار دیگران
+- چرخش به سمت مرکز
+- انیمیشن: Idle یا Celebrate
+
+### 4. MarchBehavior (راهپیمایی):
+- اولویت: ۸
+- حرکت گروهی در یک جهت
+- حفظ تشکیل
+- حرکت هماهنگ
+- انیمیشن: March (گام‌های هماهنگ)
+
+### 5. ChantBehavior (شعار دادن):
+- اولویت: ۹
+- ایستادن در جای خود
+- تکان دادن دست‌ها
+- پرش گاه‌به‌گاه
+- انیمیشن: Chant (دست‌ها بالا)
+
+### 6. CelebrateBehavior (جشن گرفتن):
+- اولویت: ۶
+- پرش
+- تکان دادن دست‌ها
+- چرخش
+- انیمیشن: Celebrate
+
+### 7. DisperseBehavior (پراکنده شدن):
+- اولویت: ۲
+- حرکت به سمت لبه نقشه
+- کاهش سرعت تدریجی
+- در نهایت حذف شدن
+- انیمیشن: Walk
+
+### 8. ReactBehavior (واکنش):
+- اولویت: ۱۰ (بیشترین)
+- واکنش به رویدادهای خاص:
+  - انفجار دوردست: ترس، فرار
+  - خبر خوب: شادی، پرش
+  - ورود شخصیت مهم: توجه، تجمع
+- انیمیشن: بستگی به نوع واکنش
+
+هر رفتار در فایل جداگانه پیاده‌سازی شود.
+
+═══════════════════════════════════════════
+بخش هشتم: تشکیل‌های جمعیت (src/crowd/CrowdFormation.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdFormation:
+
+وظیفه: سازماندهی افراد در الگوهای خاص.
+
+انواع تشکیل:
+
+1. **توده (Mob)**:
+   - تجمع نامنظم
+   - افراد نزدیک به هم
+   - حرکت آزاد
+
+2. **صف (Line)**:
+   - ردیف‌های منظم
+   - مناسب برای راهپیمایی
+   - حرکت هماهنگ
+
+3. **دایره (Circle)**:
+   - تجمع دایره‌ای دور یک نقطه
+   - مناسب برای سخنرانی
+   - همه رو به مرکز
+
+4. **ستون (Column)**:
+   - حرکت در یک مسیر
+   - مناسب برای حرکت از یک خیابان به دیگری
+   - افراد پشت سر هم
+
+5. **خوشه (Cluster)**:
+   - گروه‌های کوچک ۵ تا ۱۰ نفره
+   - فاصله بین گروه‌ها
+   - مناسب برای مکالمه
+
+متدها:
+- static createFormation(type: FormationType, center: Vec3, count: number): Vec3[]
+- static assignToFormation(entities: CrowdEntity[], formation: Vec3[]): void
+- static updateFormation(entities: CrowdEntity[], dt: number): void
+- static dissolveFormation(entities: CrowdEntity[]): void
+
+محاسبه موقعیت‌ها:
+- برای دایره: زاویه = (index / count) * 2π، شعاع متغیر
+- برای صف: x = center.x + index * spacing، z = center.z + row * spacing
+- برای ستون: مشابه صف ولی عمود بر جهت حرکت
+
+═══════════════════════════════════════════
+بخش نهم: جریان جمعیت (src/crowd/CrowdFlow.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdFlow:
+
+وظیفه: مدیریت جریان کلی جمعیت در شهر.
+
+ساختار:
+- flowFields: Map<string, FlowField>
+- spawnPoints: Vec3[]
+- gatherPoints: Vec3[]
+- pathways: Pathway[]
+
+کلاس FlowField:
+- میدان برداری برای هر نقطه
+- جهت و شدت جریان
+- افراد بر اساس این میدان حرکت می‌کنند
+
+متدها:
+- constructor(worldManager: WorldManager)
+- init(): void
+  - تعریف نقاط ورود (لبه‌های نقشه)
+  - تعریف نقاط تجمع (میدان‌ها، تقاطع‌ها)
+  - تعریف مسیرهای اصلی (خیابان‌ها)
+- update(dt: number): void
+- getFlowDirection(position: Vec3): Vec3
+- addSpawnPoint(position: Vec3, rate: number): void
+- addGatherPoint(position: Vec3, capacity: number): void
+- generateFlowField(): void
+
+الگوریتم Flow Field:
+1. از نقاط تجمع به عنوان "جاذب" استفاده کن
+2. از موانع به عنوان "دافع" استفاده کن
+3. میدان برداری را محاسبه کن (با انتشار موج)
+4. افراد بر اساس میدان حرکت می‌کنند
+
+═══════════════════════════════════════════
+بخش دهم: تعامل با جمعیت (src/crowd/CrowdInteraction.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdInteraction:
+
+وظیفه: مدیریت تعامل بازیکن با جمعیت.
+
+انواع تعامل:
+
+1. **تأثیر کاریزما**:
+   - شعاع تأثیر بر اساس stat charisma
+   - افراد نزدیک‌تر بیشتر تحت تأثیر قرار می‌گیرند
+   - افزایش روحیه
+   - جذب افراد به سمت بازیکن
+
+2. **تأثیر پرچم**:
+   - شعاع بزرگ‌تر از کاریزما
+   - افزایش شدید روحیه
+   - شروع شعار
+   - تشکیل صف پشت بازیکن
+
+3. **تأثیر حرکت**:
+   - افراد از سر راه کنار می‌روند
+   - اگر بازیکن سریع حرکت کند: پراکنده شدن
+   - اگر آرام حرکت کند: دنبال کردن
+
+4. **دیالوگ با افراد**:
+   - نزدیک شدن به یک فرد
+   - شروع مکالمه
+   - دریافت اطلاعات یا آیتم
+   - افزایش روحیه آن فرد
+
+متدها:
+- constructor(playerCharacter: Character, crowdSystem: CrowdSystem)
+- update(dt: number): void
+- applyCharismaInfluence(): void
+- applyFlagInfluence(): void
+- applyMovementInfluence(): void
+- startDialogue(entity: CrowdEntity): Promise<DialogueResult>
+- getInfluencedEntities(): CrowdEntity[]
+
+محاسبه تأثیر:
+- influence = baseInfluence * (1 - distance/radius)
+- influence *= charismaMultiplier
+- entity.morale += influence * dt
+- entity.behavior.priority += influence
+
+═══════════════════════════════════════════
+بخش یازدهم: سیستم روحیه (src/crowd/CrowdMorale.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdMorale:
+
+وظیفه: محاسبه و مدیریت روحیه جمعی.
+
+ساختار:
+- globalMorale: number (0-100)
+- moraleHistory: number[] (برای نمودار)
+- moraleEvents: MoraleEvent[]
+
+متدها:
+- constructor(crowdSystem: CrowdSystem)
+- update(dt: number): void
+- calculateGlobalMorale(): number
+  - میانگین وزنی روحیه همه افراد
+  - وزن بیشتر برای افراد نزدیک‌تر به بازیکن
+- boostMorale(amount: number, radius: number, center: Vec3): void
+  - افزایش روحیه افراد در شعاع
+- reduceMorale(amount: number, radius: number, center: Vec3): void
+- triggerEvent(event: MoraleEvent): void
+  - رویدادهایی که روحیه را تغییر می‌دهند
+- getMoraleLevel(): 'low' | 'medium' | 'high' | 'epic'
+
+رویدادهای روحیه:
+- FLAG_PICKED_UP: +۱۰ روحیه
+- CHANT_STARTED: +۵ روحیه
+- EXPLOSION_NEARBY: -۲۰ روحیه
+- LEADER_SPEECH: +۱۵ روحیه
+- RAIN_STARTED: -۵ روحیه (سختی بیشتر)
+- NIGHT_PROGRESS: +۲ روحیه (هر ساعت)
+
+تأثیر روحیه بر رفتار:
+- روحیه پایین (<۳۰): پراکنده شدن، استراحت
+- روحیه متوسط (۳۰-۶۰): پرسه، تجمع
+- روحیه بالا (۶۰-۸۰): شعار، جشن
+- روحیه حماسی (>۸۰): راهپیمایی، تشکیل‌های بزرگ
+
+═══════════════════════════════════════════
+بخش دوازدهم: سیستم شعار (src/crowd/CrowdChant.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdChant:
+
+وظیفه: مدیریت شعارهای جمعی.
+
+ساختار:
+- activeChant: Chant | null
+- chantQueue: Chant[]
+- chanters: CrowdEntity[]
+
+کلاس Chant:
+- name: string
+- lyrics: string[] (متن شعار)
+- rhythm: number (بیت در دقیقه)
+- duration: number (ثانیه)
+- moraleBoost: number
+
+متدها:
+- constructor(crowdSystem: CrowdSystem)
+- startChant(chant: Chant, initiator: CrowdEntity): void
+  - بررسی حداقل تعداد افراد
+  - شروع با چند نفر
+  - انتشار به دیگران
+- update(dt: number): void
+  - اضافه کردن افراد جدید به شعار
+  - هماهنگ‌سازی حرکت‌ها
+  - پخش صدای شعار
+- stopChant(): void
+- isChanting(): boolean
+- getChantProgress(): number (0-1)
+- getChanters(): CrowdEntity[]
+
+الگوریتم انتشار شعار:
+1. یک نفر شروع می‌کند (initiator)
+2. افراد نزدیک (در شعاع ۵ متر) پس از ۲ ثانیه ملحق می‌شوند
+3. آن‌ها هم به افراد نزدیک خود منتقل می‌کنند
+4. انتشار مانند موج
+5. سرعت انتشار: PROPAGATION_SPEED نفر در ثانیه
+
+هماهنگ‌سازی:
+- همه افراد در یک زمان دست‌ها را بالا می‌برند
+- با ریتم مشخص
+- انیمیشن هماهنگ
+
+انواع شعار:
+- "ایران ایران"
+- "مرگ بر ..."
+- "پیروزی پیروزی"
+- "ما همه با هم هستیم"
+
+═══════════════════════════════════════════
+بخش سیزدهم: انیمیشن جمعیت (src/crowd/CrowdAnimation.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdAnimation:
+
+وظیفه: مدیریت انیمیشن‌های افراد جمعیت.
+
+ساختار:
+- animationClips: Map<string, AnimationClip>
+- blendTree: AnimationBlendTree
+
+انیمیشن‌های مورد نیاز:
+
+1. **Idle Variations** (۵ نوع):
+   - idle_relaxed: دست‌ها کنار
+   - idle_arms_crossed: دست به سینه
+   - idle_hands_on_hips: دست به کمر
+   - idle_looking_around: نگاه به اطراف
+   - idle_talking: در حال صحبت
+
+2. **Walk Variations** (۴ نوع):
+   - walk_casual: راه رفتن عادی
+   - walk_purposeful: با هدف
+   - walk_tired: خسته
+   - walk_group: در گروه
+
+3. **March** (۲ نوع):
+   - march_slow: راهپیمایی آرام
+   - march_fast: راهپیمایی سریع
+
+4. **Chant** (۳ نوع):
+   - chant_hands_up: دست‌ها بالا
+   - chant_fist_pump: مشت زدن
+   - chant_clap: دست زدن
+
+5. **Celebrate** (۴ نوع):
+   - celebrate_jump: پرش
+   - celebrate_wave: تکان دادن دست
+   - celebrate_spin: چرخش
+   - celebrate_hug: در آغوش گرفتن (دونفره)
+
+6. **React** (۳ نوع):
+   - react_fear: ترس
+   - react_surprise: تعجب
+   - react_joy: شادی
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - تولید پروسیجرال همه انیمیشن‌ها
+- getAnimation(name: string): AnimationClip
+- blendAnimations(animations: string[], weights: number[]): BoneTransform[]
+- updateEntity(entity: CrowdEntity, dt: number): void
+  - انتخاب انیمیشن بر اساس حالت
+  - تنظیم سرعت انیمیشن بر اساس سرعت حرکت
+  - blending بین انیمیشن‌ها
+
+Blend Tree:
+- محور X: سرعت حرکت (۰ تا ۱)
+- محور Y: شدت احساس (۰ تا ۱)
+- انتخاب خودکار انیمیشن مناسب
+
+═══════════════════════════════════════════
+بخش چهاردهم: مسیریابی جمعیت (src/crowd/CrowdPathfinding.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdPathfinding:
+
+وظیفه: یافتن مسیر برای افراد جمعیت.
+
+ساختار:
+- navigationMesh: NavMesh
+- pathCache: Map<string, Path>
+
+کلاس NavMesh:
+- تقسیم زمین به چندضلعی‌ها
+- هر چندضلعی یک گره در گراف
+- اتصالات بین چندضلعی‌ها
+
+متدها:
+- constructor(worldManager: WorldManager)
+- init(): void
+  - ساخت NavMesh از خیابان‌ها
+  - علامت‌گذاری موانع
+- findPath(start: Vec3, end: Vec3): Path | null
+  - الگوریتم A*
+  - کش کردن مسیرهای پرتکرار
+- smoothPath(path: Path): Path
+  - حذف نقاط غیرضروری
+  - منحنی کردن گوشه‌ها
+- avoidObstacles(path: Path, obstacles: Obstacle[]): Path
+- update(dt: number): void
+
+بهینه‌سازی:
+- فقط ۱۰٪ افراد در هر فریم مسیر را محاسبه می‌کنند
+- دیگران از مسیرهای کش استفاده می‌کنند
+- مسیرهای گروهی (یک مسیر برای چند نفر)
+
+═══════════════════════════════════════════
+بخش پانزدهم: تراکم جمعیت (src/crowd/CrowdDensity.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdDensity:
+
+وظیفه: محاسبه و نمایش تراکم جمعیت.
+
+متدها:
+- constructor(crowdSystem: CrowdSystem)
+- calculateDensity(position: Vec3, radius: number): number
+  - تعداد افراد در شعاع
+- getDensityMap(): DensityMap
+  - نقشه حرارتی تراکم
+- getHighDensityAreas(): Vec3[]
+  - مناطق پرجمعیت
+- getLowDensityAreas(): Vec3[]
+  - مناطق خلوت
+- suggestSpawnPoint(): Vec3 | null
+  - پیشنهاد نقطه spawn در مناطق کم‌تراکم
+- shouldDespawn(entity: CrowdEntity): boolean
+  - تصمیم برای حذف افراد در مناطق پرتراکم
+
+استفاده:
+- جلوگیری از تراکم بیش از حد
+- هدایت جریان جمعیت
+- تصمیم‌گیری برای spawn/despawn
+
+═══════════════════════════════════════════
+بخش شانزدهم: سیستم تأثیر (src/crowd/CrowdInfluence.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdInfluence:
+
+وظیفه: مدیریت تأثیر افراد بر یکدیگر.
+
+ساختار:
+- influenceGrid: InfluenceGrid
+- leaders: CrowdEntity[]
+
+کلاس InfluenceGrid:
+- شبکه‌ای از مقادیر تأثیر
+- هر سلول یک مقدار تأثیر دارد (مثبت یا منفی)
+- انتشار تأثیر از سلول به سلول
+
+متدها:
+- constructor()
+- addInfluence(position: Vec3, strength: number, radius: number): void
+- getInfluence(position: Vec3): number
+- propagate(dt: number): void
+- update(dt: number): void
+
+منابع تأثیر:
+- بازیکن (مثبت، قوی)
+- پرچم (مثبت، خیلی قوی)
+- افراد با کاریزمای بالا (مثبت)
+- انفجارها (منفی)
+- باران شدید (منفی)
+
+تأثیر بر رفتار:
+- influence > 0.7: رفتارهای پرانرژی (chant، celebrate)
+- influence 0.3-0.7: رفتارهای معمولی (gather، march)
+- influence < 0.3: رفتارهای کم‌انرژی (wander، rest)
+
+═══════════════════════════════════════════
+بخش هفدهم: رندرر Instanced (src/renderer/InstancedRenderer.ts)
+═══════════════════════════════════════════
+
+کلاس InstancedRenderer:
+
+وظیفه: رندر کارآمد هزاران فرد با GPU Instancing.
+
+ساختار:
+- instanceBuffer: GPUBuffer
+- vertexBuffer: GPUBuffer
+- indexBuffer: GPUBuffer
+- pipeline: GPURenderPipeline
+- maxInstances: number
+
+متدها:
+- constructor(renderer: Renderer, maxInstances: number)
+- init(): Promise<void>
+  - ساخت Vertex Buffer (یک بار)
+  - ساخت Instance Buffer (قابل به‌روزرسانی)
+  - ساخت Pipeline
+- render(renderPass: GPURenderPassEncoder, entities: CrowdEntity[]): void
+  - تقسیم افراد به دسته‌های LOD
+  - پر کردن Instance Buffer
+  - drawInstanced
+- renderLOD0(entities: CrowdEntity[]): void
+  - مدل کامل با اسکلت
+  - انیمیشن کامل
+- renderLOD1(entities: CrowdEntity[]): void
+  - مدل ساده‌تر
+  - انیمیشن پایه
+- renderLOD2(entities: CrowdEntity[]): void
+  - مدل بسیار ساده
+  - بدون انیمیشن پیچیده
+- renderImpostors(entities: CrowdEntity[]): void
+  - بیلبوردهای ۲D
+  - تکسچر از زوایای مختلف
+- dispose(): void
+
+ساختار Instance Data:
+هر نمونه شامل:
+- Model Matrix (۱۶ float)
+- Animation Weights (۸ float)
+- Color Tint (۳ float)
+- Scale (۳ float)
+مجموع: ۳۰ float = 120 bytes
+
+بهینه‌سازی:
+- Interleaved vertex data
+- 16-byte alignment
+- Dynamic buffer update
+- Frustum culling
+- Distance-based LOD
+
+═══════════════════════════════════════════
+بخش هجدهم: شیدرهای جمعیت
+═══════════════════════════════════════════
+
+فایل crowd.vert.wgsl:
+- ورودی: موقعیت رأس، نرمال، UV
+- ورودی Instance: modelMatrix، animationWeights، colorTint
+- محاسبه Skinning (با weights از instance)
+- نرمال مپ
+- خروجی: موقعیت، نرمال، UV، عمق
+
+فایل crowd.frag.wgsl:
+- نمونه‌برداری از تکسچر (diffuse، normal)
+- رنگ‌آمیزی بر اساس colorTint
+- نورپردازی PBR
+- سایه‌ها
+- مه
+- Rim lighting برای جداسازی از پس‌زمینه
+
+فایل impostor.vert.wgsl:
+- بیلبورد همیشه رو به دوربین
+- انتخاب تکسچر بر اساس زاویه
+
+فایل impostor.frag.wgsl:
+- تکسچر از پیش رندر شده
+- آلفا تست
+- نورپردازی ساده
+
+═══════════════════════════════════════════
+بخش نوزدهم: سیستم Impostor (src/renderer/CrowdImpostorSystem.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdImpostorSystem:
+
+وظیفه: رندر افراد دور به صورت بیلبورد ۲D.
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - رندر افراد از ۸ زاویه مختلف
+  - ذخیره در Atlas
+- generateImpostorTexture(appearance: CrowdAppearance, animation: string): Texture
+  - رندر فرد در حالت خاص
+  - ذخیره در تکسچر اطلس
+- getImpostorData(appearance: CrowdAppearance, viewAngle: number): ImpostorData
+- update(): void
+  - به‌روزرسانی تکسچرها در صورت نیاز
+- render(renderPass: GPURenderPassEncoder, entities: CrowdEntity[]): void
+
+تولید Impostor:
+- ۸ زاویه (هر ۴۵ درجه)
+- ۴ انیمیشن (idle، walk، chant، celebrate)
+- ۳۲ تصویر برای هر ظاهر
+- Atlas: 8192x8192 پیکسل
+
+بهینه‌سازی:
+- کش کردن Impostorها
+- تولید تدریجی (نه همه در یک فریم)
+- LOD transition نرم
+
+═══════════════════════════════════════════
+بخش بیستم: تولید ظاهر جمعیت (src/crowd/appearances/)
+═══════════════════════════════════════════
+
+کلاس CrowdAppearanceGenerator:
+
+وظیفه: تولید ظاهرهای متنوع برای افراد.
+
+متدها:
+- static generate(type: CrowdType): CrowdAppearance
+  - انتخاب تصادفی از تنوع‌ها
+  - اطمینان از واقع‌گرایی
+- static generateMale(): CrowdAppearance
+- static generateFemale(): CrowdAppearance
+- static generateChild(): CrowdAppearance
+- static generateElder(): CrowdAppearance
+- static randomizeClothing(appearance: CrowdAppearance): void
+- static randomizeAccessories(appearance: CrowdAppearance): void
+
+تنوع‌ها:
+- قد: ±۱۰٪
+- وزن: slim، average، heavy
+- رنگ پوست: ۵ تن مختلف
+- رنگ مو: مشکی، قهوه‌ای، جوگندمی، سفید
+- مدل مو: ۸ مدل برای مردان، ۱۰ مدل برای زنان
+- رنگ لباس: ۶ رنگ اصلی
+- سبک لباس: casual، formal، traditional، religious
+- لوازم جانبی: عینک، کلاه، کیف، چادر
+
+توزیع واقع‌گرایانه:
+- ۶۰٪ مردان، ۴۰٪ زنان
+- ۷۰٪ جوان و میانسال، ۲۰٪ سالمند، ۱۰٪ کودک
+- تنوع در لباس بر اساس نوع
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: رویدادهای جمعیت (src/crowd/CrowdEvent.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdEvent:
+
+وظیفه: مدیریت رویدادهای خاص که بر جمعیت تأثیر می‌گذارند.
+
+انواع رویداد:
+
+1. **EXPLOSION** (انفجار دوردست):
+   - کاهش روحیه
+   - ترس موقت
+   - نگاه به سمت انفجار
+
+2. **LEADER_ARRIVAL** (ورود رهبر):
+   - افزایش روحیه
+   - تجمع به سمت رهبر
+   - شعار
+
+3. **FLAG_RAISED** (بالا بردن پرچم):
+   - افزایش شدید روحیه
+   - جشن
+   - شعار
+
+4. **RAIN_START** (شروع باران):
+   - کاهش جزئی روحیه
+   - برخی افراد چتر باز می‌کنند
+   - برخی پناه می‌گیرند
+
+5. **CHANT_START** (شروع شعار):
+   - افزایش روحیه
+   - پیوستن به شعار
+   - هماهنگی حرکت‌ها
+
+6. **NEWS_GOOD** (خبر خوب):
+   - افزایش روحیه
+   - شادی
+   - در آغوش گرفتن
+
+7. **NEWS_BAD** (خبر بد):
+   - کاهش روحیه
+   - سکوت
+   - نگاه به زمین
+
+متدها:
+- constructor(type: CrowdEventType, position: Vec3, intensity: number)
+- trigger(crowdSystem: CrowdSystem): void
+- update(dt: number): void
+- isFinished(): boolean
+- getAffectedEntities(): CrowdEntity[]
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن crowdManager: CrowdManager
+   - در init(): مقداردهی اولیه جمعیت
+   - در update(): crowdManager.update()
+   - در render(): crowdManager.render()
+
+2. در src/main.ts:
+   - ساخت CrowdManager
+   - شروع با ۵۰ نفر در میدان
+   - تنظیم spawn rate
+   - اضافه کردن کنترل‌های جدید:
+     - F1: نمایش تراکم جمعیت (heat map)
+     - F2: شروع/توقف شعار
+     - F3: افزایش/کاهش جمعیت
+     - F4: فعال‌سازی رویداد تستی
+
+3. در src/world/WorldManager.ts:
+   - افزودن نقاط spawn در لبه‌های نقشه
+   - افزودن نقاط تجمع در میدان‌ها
+   - علامت‌گذاری مسیرهای اصلی
+
+4. در src/audio/AudioManager.ts:
+   - اضافه کردن صداهای جمعیت:
+     - زمزمه جمعیت (همیشه فعال)
+     - صدای شعار (در صورت فعال)
+     - صدای قدم‌های جمعیت
+     - صدای دست زدن
+     - صدای جشن
+   - تنظیم شدت صدا بر اساس تراکم
+
+5. در src/ui/HUD.ts:
+   - نمایشگر تعداد جمعیت (گوشه بالا)
+   - نوار روحیه جمعی
+   - نشانگر شعار فعال
+   - نقشه کوچک با تراکم جمعیت
+
+6. در src/character/Character.ts:
+   - اضافه کردن متد getCharismaRadius()
+   - اضافه کردن متد getInfluenceOnCrowd()
+
+7. در src/entities/Flag.ts:
+   - اضافه کردن متد getCrowdInfluence()
+   - ارسال سیگنال به CrowdManager هنگام برداشته شدن
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: رابط کاربری جمعیت
+═══════════════════════════════════════════
+
+کلاس CrowdCounter:
+- نمایش تعداد جمعیت در گوشه بالا-راست
+- فرمت: "جمعیت: ۱,۲۳۴ نفر"
+- انیمیشن افزایش/کاهش
+- رنگ بر اساس اندازه:
+  - <۱۰۰: سفید
+  - ۱۰۰-۱۰۰۰: سبز
+  - ۱۰۰۰-۵۰۰۰: آبی
+  - >۵۰۰۰: طلایی
+
+کلاس MoraleMeter:
+- نوار افقی در گوشه بالا-چپ
+- رنگ‌بندی:
+  - قرمز: <۳۰ (روحیه پایین)
+  - زرد: ۳۰-۶۰ (متوسط)
+  - سبز: ۶۰-۸۰ (بالا)
+  - طلایی با درخشش: >۸۰ (حماسی)
+- متن: "روحیه ملی"
+- انیمیشن ضربان در حالت حماسی
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. استفاده از GPU Instancing برای رندر افراد
+2. حداکثر ۱۰,۰۰۰ فرد همزمان
+3. به‌روزرسانی AI فقط ۱۰ بار در ثانیه (نه هر فریم)
+4. Spatial Hashing برای جستجوی سریع همسایگان
+5. Object Pooling برای جلوگیری از GC
+6. LOD بر اساس فاصله از دوربین:
+   - <۳۰ متر: مدل کامل با انیمیشن
+   - ۳۰-۸۰ متر: مدل ساده
+   - ۸۰-۱۵۰ متر: مدل بسیار ساده
+   - ۱۵۰-۳۰۰ متر: Impostor (بیلبورد)
+   - >۳۰۰ متر: حذف
+7. Frustum Culling: فقط افراد در دید دوربین رندر شوند
+8. حداکثر ۵۰۰۰ فرد قابل مشاهده در هر فریم
+9. انیمیشن‌ها پروسیجرال تولید شوند
+10. سایه فقط برای افراد نزدیک (<۵۰ متر)
+11. عملکرد: ۶۰ فریم با ۱۰۰۰ فرد، ۳۰ فریم با ۵۰۰۰ فرد
+12. تمام کامنت‌ها به فارسی
+13. بدون "any" و "@ts-ignore"
+14. تایپ‌های کامل TypeScript
+15. هر فایل حداکثر ۵۰۰ خط
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. بازی در میدان مرکزی شروع شود
+3. ۵۰ نفر در اطراف پراکنده باشند
+4. افراد به آرامی به سمت میدان بیایند
+5. تعداد جمعیت به تدریج افزایش یابد
+6. افراد رفتارهای متنوع داشته باشند:
+   - برخی پرسه بزنند
+   - برخی با هم صحبت کنند
+   - برخی به سمت پرچم بروند
+7. وقتی به پرچم نزدیک می‌شوم:
+   - افراد به سمتم بیایند
+   - روحیه افزایش یابد
+   - برخی شعار دهند
+8. وقتی پرچم را برمی‌دارم:
+   - جمعیت شاد شود
+   - شعار جمعی شروع شود
+   - صف پشت سرم تشکیل شود
+9. نوار روحیه در HUD نمایش داده شود
+10. تعداد جمعیت نمایش داده شود
+11. با F2: شعار شروع/متوقف شود
+12. با F3: جمعیت بیشتر/کمتر شود
+13. افراد دور به صورت بیلبورد رندر شوند
+14. عملکرد روان با ۱۰۰۰+ نفر
+15. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

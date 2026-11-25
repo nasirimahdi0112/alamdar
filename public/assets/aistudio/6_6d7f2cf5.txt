@@ -1,0 +1,1438 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ (رندر WebGPU)، ۲ (سیستم صوتی)، ۳ (محیط شهری)، ۴ (سیستم کاراکتر) و ۵ (سیستم جمعیت) ساخته شده‌اند.
+اکنون فاز ۶ را اضافه کن: سیستم دیالوگ پیشرفته با درخت‌های شاخه‌ای، انتخاب‌های مؤثر بر داستان،
+سیستم حافظه شخصیت‌ها، و روایت اپیزودیک.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── dialogue/
+│   ├── DialogueManager.ts
+│   ├── DialogueSystem.ts
+│   ├── DialogueNode.ts
+│   ├── DialogueTree.ts
+│   ├── DialogueChoice.ts
+│   ├── DialogueUI.ts
+│   ├── DialogueRenderer.ts
+│   ├── DialogueAudio.ts
+│   ├── DialogueHistory.ts
+│   ├── DialogueCondition.ts
+│   ├── DialogueEffect.ts
+│   ├── DialogueBranch.ts
+│   ├── DialogueSequence.ts
+│   ├── DialogueWriter.ts
+│   └── types.ts
+├── narrative/
+│   ├── NarrativeManager.ts
+│   ├── NarrativeEngine.ts
+│   ├── StoryState.ts
+│   ├── StoryNode.ts
+│   ├── StoryGraph.ts
+│   ├── EpisodeManager.ts
+│   ├── ActManager.ts
+│   ├── MemorySystem.ts
+│   ├── RelationshipSystem.ts
+│   ├── ChoiceTracker.ts
+│   ├── ConsequenceSystem.ts
+│   ├── EndingSystem.ts
+│   └── types.ts
+├── narrative/content/
+│   ├── Episode01.ts
+│   ├── Episode02.ts
+│   ├── Episode03.ts
+│   ├── Episode04.ts
+│   ├── Episode05.ts
+│   ├── Episode06.ts
+│   ├── Episode07.ts
+│   ├── Episode08.ts
+│   ├── Episode09.ts
+│   ├── Episode10.ts
+│   ├── SaraStory.ts
+│   ├── HajRezaStory.ts
+│   ├── MehdiStory.ts
+│   ├── FatemehStory.ts
+│   ├── YousefStory.ts
+│   ├── DrNouriStory.ts
+│   ├── NPCTree.ts
+│   └── SideStories.ts
+├── ui/
+│   ├── DialogueBox.ts
+│   ├── ChoiceMenu.ts
+│   ├── CharacterPortrait.ts
+│   ├── MemoryJournal.ts
+│   ├── RelationshipTracker.ts
+│   └── EpisodeTitleCard.ts
+├── config/
+│   └── dialogueConfig.ts
+└── audio/
+    ├── VoiceManager.ts
+    └── SubtitleSystem.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی دیالوگ (src/config/dialogueConfig.ts)
+═══════════════════════════════════════════
+
+const DIALOGUE_CONFIG = {
+  // تنظیمات نمایش
+  DISPLAY: {
+    TEXT_SPEED: 30,               // کاراکتر در ثانیه
+    TEXT_SKIP_DELAY: 0.5,        // تأخیر قبل از امکان رد شدن
+    MAX_CHOICES: 4,              // حداکثر انتخاب در هر گره
+    PORTRAIT_SIZE: 256,          // اندازه پرتره (پیکسل)
+    DIALOGUE_BOX_WIDTH: 0.8,     // عرض جعبه نسبت به صفحه
+    DIALOGUE_BOX_HEIGHT: 0.25,   // ارتفاع جعبه نسبت به صفحه
+  },
+  
+  // تنظیمات صوتی
+  AUDIO: {
+    TEXT_SOUND_INTERVAL: 0.03,   // فاصله بین صدای تایپ
+    TYPE_SOUND_VOLUME: 0.3,
+    AMBIENT_DUCK: 0.4,           // کاهش صدای محیط هنگام دیالوگ
+    MUSIC_DUCK: 0.3,             // کاهش صدای موسیقی هنگام دیالوگ
+  },
+  
+  // تنظیمات حافظه
+  MEMORY: {
+    MAX_MEMORIES: 500,           // حداکثر خاطرات ذخیره‌شده
+    MEMORY_DECAY: false,         // آیا خاطرات فراموش شوند؟
+    RELATIONSHIP_LEVELS: 5,      // تعداد سطوح رابطه
+  },
+  
+  // تنظیمات روایت
+  NARRATIVE: {
+    TOTAL_EPISODES: 40,          // تعداد کل اپیزودها
+    TOTAL_ACTS: 7,               // تعداد پرده‌ها
+    EPISODES_PER_ACT: 5,         // اپیزود در هر پرده
+    TOTAL_ENDINGS: 3,            // پایان‌بندی اصلی
+    HIDDEN_ENDINGS: 1,           // پایان‌بندی مخفی
+    TOTAL_DIALOGUE_LINES: 12000, // تعداد کل خطوط دیالوگ
+    TOTAL_CHOICES: 3000,         // تعداد کل انتخاب‌ها
+    TOTAL_BRANCHES: 500,         // تعداد شاخه‌های اصلی
+  },
+  
+  // شخصیت‌ها
+  CHARACTERS: {
+    SARA: {
+      name: 'سارا',
+      color: '#E91E63',
+      portrait: 'sara',
+      voice: 'female_young',
+    },
+    HAJREZA: {
+      name: 'حاج‌رضا',
+      color: '#795548',
+      portrait: 'hajreza',
+      voice: 'male_elder',
+    },
+    MEHDI: {
+      name: 'مهدی',
+      color: '#FF5722',
+      portrait: 'mehdi',
+      voice: 'male_middle',
+    },
+    FATEMEH: {
+      name: 'فاطمه',
+      color: '#9C27B0',
+      portrait: 'fatemeh',
+      voice: 'female_middle',
+    },
+    YOUSEF: {
+      name: 'یوسف',
+      color: '#00BCD4',
+      portrait: 'yousef',
+      voice: 'male_young',
+    },
+    DRNOURI: {
+      name: 'دکتر نوری',
+      color: '#607D8B',
+      portrait: 'drnouri',
+      voice: 'male_mature',
+    },
+    PLAYER: {
+      name: 'شما',
+      color: '#FFFFFF',
+      portrait: 'player',
+      voice: 'none',
+    },
+    NARRATOR: {
+      name: 'راوی',
+      color: '#FFD700',
+      portrait: 'none',
+      voice: 'narrator',
+    },
+  },
+};
+
+export default DIALOGUE_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر دیالوگ (src/dialogue/DialogueManager.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueManager:
+
+وظیفه: مدیریت کل سیستم دیالوگ و روایت.
+
+ساختار:
+- dialogueSystem: DialogueSystem
+- narrativeManager: NarrativeManager
+- memorySystem: MemorySystem
+- ui: DialogueUI
+- audio: DialogueAudio
+- currentDialogue: DialogueTree | null
+- isDialogueActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - بارگذاری تمام درخت‌های دیالوگ
+  - مقداردهی اولیه سیستم حافظه
+  - آماده‌سازی رابط کاربری
+- startDialogue(treeId: string, npc: Character): Promise<void>
+  - شروع یک دیالوگ جدید
+  - فعال کردن رابط کاربری
+  - تعلیق گیم‌پلی
+- continueDialogue(): void
+  - ادامه به گره بعدی
+  - بررسی انتخاب‌ها
+- selectChoice(choiceIndex: number): void
+  - اعمال انتخاب بازیکن
+  - ثبت در حافظه
+  - اعمال اثرات
+- endDialogue(): void
+  - پایان دیالوگ
+  - بازگشت به گیم‌پلی
+  - ذخیره وضعیت
+- skipDialogue(): void
+  - رد کردن سریع دیالوگ
+- isDialogueActive(): boolean
+- getCurrentNode(): DialogueNode | null
+- dispose(): void
+
+مدیریت چرخه حیات دیالوگ:
+1. شروع: بازیکن به NPC نزدیک می‌شود و E می‌زند
+2. نمایش: جعبه دیالوگ با انیمیشن باز می‌شود
+3. پیشرفت: بازیکن با کلیک یا Space ادامه می‌دهد
+4. انتخاب: در نقاط مشخص، انتخاب‌ها نمایش داده می‌شوند
+5. پایان: دیالوگ تمام می‌شود و اثرات اعمال می‌شوند
+
+═══════════════════════════════════════════
+بخش چهارم: سیستم دیالوگ (src/dialogue/DialogueSystem.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueSystem:
+
+وظیفه: اجرای درخت‌های دیالوگ.
+
+ساختار:
+- trees: Map<string, DialogueTree>
+- activeTree: DialogueTree | null
+- currentNode: DialogueNode | null
+- history: DialogueHistory
+
+متدها:
+- constructor()
+- registerTree(id: string, tree: DialogueTree): void
+- startTree(treeId: string): void
+- getCurrentNode(): DialogueNode
+- advance(): void
+  - اگر گره فعلی انتخاب دارد: صبر برای انتخاب
+  - اگر نه: رفتن به گره بعدی
+- selectChoice(index: number): void
+- getAvailableChoices(): DialogueChoice[]
+  - فیلتر انتخاب‌ها بر اساس شرایط
+- evaluateConditions(conditions: DialogueCondition[]): boolean
+- applyEffects(effects: DialogueEffect[]): void
+- getNodeById(id: string): DialogueNode | null
+- getTreeProgress(): number (0-1)
+
+الگوریتم پیشرفت:
+1. خواندن گره فعلی
+2. بررسی شرایط (اگر گره شرط دارد)
+3. نمایش متن (با انیمیشن تایپ)
+4. اگر انتخاب دارد: نمایش انتخاب‌ها و صبر
+5. اگر نه: رفتن به گره بعدی
+6. تکرار تا پایان درخت
+
+═══════════════════════════════════════════
+بخش پنجم: گره دیالوگ (src/dialogue/DialogueNode.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueNode:
+
+ساختار:
+- id: string
+- type: NodeType ('text' | 'choice' | 'event' | 'cutscene' | 'end')
+- speaker: CharacterId
+- text: string
+- emotion: Emotion ('neutral' | 'happy' | 'sad' | 'angry' | 'surprised' | 'fearful')
+- choices: DialogueChoice[]
+- nextNode: string | null
+- conditions: DialogueCondition[]
+- effects: DialogueEffect[]
+- metadata: NodeMetadata
+
+کلاس NodeMetadata:
+- episode: number
+- act: number
+- importance: 'critical' | 'important' | 'optional'
+- tags: string[]
+- voiceCue: string
+- animationCue: string
+- cameraCue: string
+
+متدها:
+- constructor(config: NodeConfig)
+- canAccess(state: StoryState): boolean
+  - بررسی شرایط دسترسی
+- getVisibleChoices(state: StoryState): DialogueChoice[]
+  - فیلتر انتخاب‌های قابل مشاهده
+- execute(state: StoryState): void
+  - اعمال اثرات گره
+- isTerminal(): boolean
+  - آیا این گره پایانی است؟
+
+انواع گره:
+
+1. **Text**:
+   - نمایش متن ساده
+   - یک گره بعدی
+
+2. **Choice**:
+   - نمایش متن + انتخاب‌ها
+   - چند گره بعدی (یکی بر اساس انتخاب)
+
+3. **Event**:
+   - اجرای یک رویداد (مثلاً شروع کات‌سین)
+   - بدون متن
+   - یک گره بعدی
+
+4. **Cutscene**:
+   - پخش کات‌سین
+   - بدون تعامل
+   - یک گره بعدی
+
+5. **End**:
+   - پایان درخت دیالوگ
+   - بدون گره بعدی
+
+═══════════════════════════════════════════
+بخش ششم: انتخاب دیالوگ (src/dialogue/DialogueChoice.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueChoice:
+
+ساختار:
+- id: string
+- text: string
+- nextNode: string
+- conditions: DialogueCondition[]
+- effects: DialogueEffect[]
+- priority: number
+- isDefault: boolean
+- isHidden: boolean
+- tooltip: string
+
+متدها:
+- constructor(config: ChoiceConfig)
+- isVisible(state: StoryState): boolean
+  - بررسی شرایط نمایش
+- isSelectable(state: StoryState): boolean
+  - بررسی شرایط انتخاب
+- select(state: StoryState): void
+  - اعمال اثرات انتخاب
+- getDisplayText(): string
+  - متن برای نمایش (با جایگزینی متغیرها)
+
+انواع انتخاب:
+
+1. **انتخاب ساده**:
+   - "بله" / "خیر"
+   - بدون اثر خاص
+
+2. **انتخاب با اثر**:
+   - تغییر رابطه با شخصیت
+   - تغییر روحیه
+   - فعال/غیرفعال کردن مأموریت
+
+3. **انتخاب شرطی**:
+   - فقط در شرایط خاص نمایش داده می‌شود
+   - مثلاً: فقط اگر رابطه با حاج‌رضا بالا باشد
+
+4. **انتخاب پنهان**:
+   - در شرایط خاص ظاهر می‌شود
+   - بازیکن باید آن را کشف کند
+
+5. **انتخاب زمانی**:
+   - محدودیت زمانی برای انتخاب
+   - اگر زمان تمام شود: انتخاب پیش‌فرض
+
+═══════════════════════════════════════════
+بخش هفتم: درخت دیالوگ (src/dialogue/DialogueTree.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueTree:
+
+ساختار:
+- id: string
+- name: string
+- description: string
+- nodes: Map<string, DialogueNode>
+- rootNodeId: string
+- episode: number
+- act: number
+- characters: CharacterId[]
+- tags: string[]
+- isMainStory: boolean
+- prerequisites: string[] (درخت‌های پیش‌نیاز)
+- rewards: Reward[]
+
+متدها:
+- constructor(config: TreeConfig)
+- getNode(id: string): DialogueNode | null
+- getRootNode(): DialogueNode
+- getNodesByType(type: NodeType): DialogueNode[]
+- getChoicesCount(): number
+- getBranchesCount(): number
+- validate(): boolean
+  - بررسی صحت درخت (هیچ گره‌ای بدون خروجی نباشد)
+  - بررسی دسترسی به همه گره‌ها
+- getEstimatedDuration(): number (ثانیه)
+
+ساختار درخت:
+[ریشه]
+├── گره ۱ (متن)
+│ └── گره ۲ (متن)
+│ └── گره ۳ (انتخاب)
+│ ├── انتخاب الف → گره ۴
+│ ├── انتخاب ب → گره ۵
+│ └── انتخاب ج → گره ۶
+└── ...
+
+
+═══════════════════════════════════════════
+بخش هشتم: شرایط دیالوگ (src/dialogue/DialogueCondition.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueCondition:
+
+وظیفه: تعریف شرایط برای دسترسی به گره‌ها و انتخاب‌ها.
+
+انواع شرط:
+
+1. **HasFlag**:
+   - بررسی وجود یک فلگ در وضعیت داستان
+   - مثال: "پرچم برداشته شده"
+
+2. **HasItem**:
+   - بررسی وجود آیتم در موجودی
+   - مثال: "کلید انبار"
+
+3. **RelationshipLevel**:
+   - بررسی سطح رابطه با شخصیت
+   - مثال: "رابطه با حاج‌رضا >= ۳"
+
+4. **MoraleLevel**:
+   - بررسی سطح روحیه
+   - مثال: "روحیه جمعی > ۷۰"
+
+5. **CrowdSize**:
+   - بررسی تعداد جمعیت
+   - مثال: "جمعیت > ۱۰۰۰"
+
+6. **EpisodeProgress**:
+   - بررسی پیشرفت در اپیزود
+   - مثال: "اپیزود ۳ تمام شده"
+
+7. **ChoiceMade**:
+   - بررسی انتخاب خاص در گذشته
+   - مثال: "در اپیزود ۲، گزینه الف انتخاب شده"
+
+8. **TimeOfDay**:
+   - بررسی زمان (در آینده)
+   - مثال: "بعد از نیمه‌شب"
+
+9. **CustomFunction**:
+   - تابع سفارشی
+   - برای شرایط پیچیده
+
+متدها:
+- constructor(type: ConditionType, params: ConditionParams)
+- evaluate(state: StoryState): boolean
+- static parse(config: ConditionConfig): DialogueCondition
+- static AND(conditions: DialogueCondition[]): DialogueCondition
+- static OR(conditions: DialogueCondition[]): DialogueCondition
+- static NOT(condition: DialogueCondition): DialogueCondition
+
+═══════════════════════════════════════════
+بخش نهم: اثرات دیالوگ (src/dialogue/DialogueEffect.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueEffect:
+
+وظیفه: تعریف اثرات یک گره یا انتخاب.
+
+انواع اثر:
+
+1. **SetFlag**:
+   - تنظیم یک فلگ
+   - مثال: "پرچم_برداشته_شده = true"
+
+2. **ChangeRelationship**:
+   - تغییر رابطه با شخصیت
+   - مثال: "رابطه با حاج‌رضا +۱"
+
+3. **ChangeMorale**:
+   - تغییر روحیه
+   - مثال: "روحیه +۵"
+
+4. **GiveItem**:
+   - دادن آیتم
+   - مثال: "دریافت کلید"
+
+5. **StartQuest**:
+   - شروع مأموریت
+   - مثال: "مأموریت نجات خانواده"
+
+6. **CompleteQuest**:
+   - تکمیل مأموریت
+
+7. **TriggerEvent**:
+   - فعال کردن رویداد
+   - مثال: "انفجار دوردست"
+
+8. **ChangeCrowdBehavior**:
+   - تغییر رفتار جمعیت
+   - مثال: "شروع شعار"
+
+9. **UnlockDialogue**:
+   - باز کردن دیالوگ جدید
+   - مثال: "دیالوگ با دکتر نوری"
+
+10. **ChangeEnding**:
+    - تأثیر بر پایان‌بندی
+    - مثال: "امتیاز پایان الف +۱"
+
+متدها:
+- constructor(type: EffectType, params: EffectParams)
+- apply(state: StoryState): void
+- static parse(config: EffectConfig): DialogueEffect
+- static batch(effects: DialogueEffect[]): void
+  - اعمال چندین اثر به صورت همزمان
+
+═══════════════════════════════════════════
+بخش دهم: تاریخچه دیالوگ (src/dialogue/DialogueHistory.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueHistory:
+
+وظیفه: ثبت و مدیریت تاریخچه تمام دیالوگ‌ها.
+
+ساختار:
+- entries: DialogueEntry[]
+- choicesMade: Map<string, string> (nodeId -> choiceId)
+- treesCompleted: Set<string>
+- totalLinesRead: number
+
+کلاس DialogueEntry:
+- treeId: string
+- nodeId: string
+- speaker: CharacterId
+- text: string
+- timestamp: number
+- episode: number
+- choiceMade: string | null
+
+متدها:
+- constructor()
+- addEntry(entry: DialogueEntry): void
+- getHistory(treeId: string): DialogueEntry[]
+- getChoicesMade(): Map<string, string>
+- getTreesCompleted(): Set<string>
+- getTotalLinesRead(): number
+- getPlayTime(): number
+- save(): void
+- load(): void
+
+استفاده‌ها:
+- نمایش تاریخچه در ژورنال
+- بررسی انتخاب‌های گذشته برای شرایط
+- محاسبه پایان‌بندی
+
+═══════════════════════════════════════════
+بخش یازدهم: رابط کاربری دیالوگ (src/dialogue/DialogueUI.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueUI:
+
+وظیفه: نمایش رابط کاربری دیالوگ.
+
+ساختار:
+- dialogueBox: DialogueBox
+- choiceMenu: ChoiceMenu
+- portrait: CharacterPortrait
+- subtitleSystem: SubtitleSystem
+- isVisible: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - ساخت عناصر رابط کاربری
+  - آماده‌سازی انیمیشن‌ها
+- show(): void
+  - نمایش جعبه دیالوگ با انیمیشن فید
+- hide(): void
+  - پنهان کردن با انیمیشن
+- displayNode(node: DialogueNode): void
+  - نمایش متن گره
+  - نمایش پرتره گوینده
+  - شروع انیمیشن تایپ
+- displayChoices(choices: DialogueChoice[]): void
+  - نمایش انتخاب‌ها
+  - فعال کردن تعامل
+- clearChoices(): void
+- update(dt: number): void
+  - به‌روزرسانی انیمیشن تایپ
+  - به‌روزرسانی افکت‌ها
+- dispose(): void
+
+المان‌های بصری:
+
+1. **جعبه دیالوگ**:
+   - پس‌زمینه نیمه‌شفاف مشکی
+   - حاشیه طلایی ظریف
+   - گوشه‌های گرد
+   - سایه برای عمق
+
+2. **نام گوینده**:
+   - بالا سمت راست جعبه
+   - رنگ اختصاصی شخصیت
+   - فونت بولد
+
+3. **متن دیالوگ**:
+   - فونت خوانا (وزن معمولی)
+   - اندازه مناسب برای فارسی
+   - جهت راست به چپ
+   - انیمیشن تایپ (کاراکتر به کاراکتر)
+
+4. **پرتره**:
+   - سمت چپ جعبه (برای فارسی: سمت راست)
+   - اندازه ۲۵۶ پیکسل
+   - حاشیه گرد
+   - انیمیشن صحبت (دهان باز و بسته)
+
+5. **نشانگر ادامه**:
+   - مثلث کوچک در گوشه پایین
+   - انیمیشن پرش ملایم
+   - نمایش وقتی متن تمام شد
+
+6. **انتخاب‌ها**:
+   - لیست عمودی
+   - هر انتخاب یک دکمه
+   - هایلایت در هاور
+   - شماره برای انتخاب سریع (۱، ۲، ۳، ۴)
+
+═══════════════════════════════════════════
+بخش دوازدهم: رندر دیالوگ (src/dialogue/DialogueRenderer.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueRenderer:
+
+وظیفه: رندر متن و پرتره‌ها.
+
+ساختار:
+- textRenderer: TextRenderer
+- portraitRenderer: PortraitRenderer
+- effectsRenderer: EffectsRenderer
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- renderText(text: string, x: number, y: number, maxWidth: number): void
+  - رندر متن فارسی با شکستن خط
+  - پشتیبانی از راست به چپ
+  - پشتیبانی از علائم نگارشی فارسی
+- renderPortrait(characterId: CharacterId, emotion: Emotion): void
+  - رندر پرتره با احساس
+- renderTypingEffect(text: string, progress: number): void
+  - نمایش کاراکتر به کاراکتر
+- renderCursor(): void
+  - نشانگر ادامه
+- dispose(): void
+
+سیستم رندر متن:
+- استفاده از Canvas 2D برای متن
+- فونت فارسی با پشتیبانی از یونیکد
+- شکستن خط هوشمند
+- پشتیبانی از نیم‌فاصله
+- رندر در بافر و ارسال به GPU
+
+═══════════════════════════════════════════
+بخش سیزدهم: صدای دیالوگ (src/dialogue/DialogueAudio.ts)
+═══════════════════════════════════════════
+
+کلاس DialogueAudio:
+
+وظیفه: مدیریت صداهای دیالوگ.
+
+ساختار:
+- voiceManager: VoiceManager
+- ambientDuck: GainNode
+- musicDuck: GainNode
+
+متدها:
+- constructor(audioManager: AudioManager)
+- startDialogue(): void
+  - کاهش صدای محیط و موسیقی
+- endDialogue(): void
+  - بازگرداندن صداها
+- playTypingSound(): void
+  - صدای تایپ هر کاراکتر
+- playChoiceSound(): void
+  - صدای انتخاب
+- playEmotionSound(emotion: Emotion): void
+  - صدای احساس (آه شادی، آه غم)
+- playCharacterVoice(characterId: CharacterId, line: string): void
+  - پخش صدای شخصیت (در آینده)
+- setSubtitleMode(enabled: boolean): void
+
+صداهای پروسیجرال:
+- صدای تایپ: ضربه کوتاه با فرکانس ۸۰۰-۱۲۰۰ هرتز
+- صدای انتخاب: تیک ملایم
+- صدای احساس: ملودی کوتاه
+- همه بدون فایل خارجی
+
+═══════════════════════════════════════════
+بخش چهاردهم: مدیر روایت (src/narrative/NarrativeManager.ts)
+═══════════════════════════════════════════
+
+کلاس NarrativeManager:
+
+وظیفه: مدیریت کل روایت بازی.
+
+ساختار:
+- storyState: StoryState
+- storyGraph: StoryGraph
+- episodeManager: EpisodeManager
+- memorySystem: MemorySystem
+- relationshipSystem: RelationshipSystem
+- choiceTracker: ChoiceTracker
+- consequenceSystem: ConsequenceSystem
+- endingSystem: EndingSystem
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - بارگذاری گراف داستان
+  - مقداردهی اولیه وضعیت
+- startEpisode(episodeNumber: number): void
+  - شروع اپیزود
+  - نمایش عنوان اپیزود
+- completeEpisode(episodeNumber: number): void
+  - تکمیل اپیزود
+  - ذخیره وضعیت
+- getCurrentEpisode(): number
+- getCurrentAct(): number
+- getProgress(): number (0-1)
+- makeChoice(nodeId: string, choiceId: string): void
+  - ثبت انتخاب
+  - اعمال پیامدها
+- getStoryState(): StoryState
+- save(): void
+- load(): void
+- dispose(): void
+
+مدیریت چرخه حیات اپیزود:
+1. عنوان اپیزود (۵ ثانیه)
+2. کات‌سین افتتاحیه
+3. گیم‌پلی اصلی
+4. دیالوگ‌ها و انتخاب‌ها
+5. کات‌سین پایانی
+6. خلاصه اپیزود
+7. تیزر اپیزود بعد
+
+═══════════════════════════════════════════
+بخش پانزدهم: وضعیت داستان (src/narrative/StoryState.ts)
+═══════════════════════════════════════════
+
+کلاس StoryState:
+
+وظیفه: نگهداری وضعیت فعلی داستان.
+
+ساختار:
+- currentEpisode: number
+- currentAct: number
+- flags: Map<string, boolean>
+- variables: Map<string, number | string>
+- relationships: Map<CharacterId, number>
+- inventory: Item[]
+- quests: Quest[]
+- memories: Memory[]
+- choicesMade: Map<string, string>
+- endingsProgress: Map<EndingId, number>
+- playTime: number
+- lastSaveTime: number
+
+متدها:
+- constructor()
+- setFlag(name: string, value: boolean): void
+- getFlag(name: string): boolean
+- setVariable(name: string, value: number | string): void
+- getVariable(name: string): number | string | undefined
+- setRelationship(characterId: CharacterId, value: number): void
+- getRelationship(characterId: CharacterId): number
+- addItem(item: Item): void
+- removeItem(item: Item): void
+- hasItem(itemType: string): boolean
+- addQuest(quest: Quest): void
+- completeQuest(questId: string): void
+- addMemory(memory: Memory): void
+- getMemories(): Memory[]
+- recordChoice(nodeId: string, choiceId: string): void
+- getChoice(nodeId: string): string | undefined
+- save(): string
+- load(data: string): void
+- clone(): StoryState
+
+═══════════════════════════════════════════
+بخش شانزدهم: گراف داستان (src/narrative/StoryGraph.ts)
+═══════════════════════════════════════════
+
+کلاس StoryGraph:
+
+وظیفه: نمایش ساختار کلی داستان به صورت گراف.
+
+ساختار:
+- nodes: Map<string, StoryNode>
+- edges: Map<string, string[]>
+- rootNodeId: string
+
+کلاس StoryNode:
+- id: string
+- type: 'episode' | 'act' | 'scene' | 'choice' | 'ending'
+- title: string
+- description: string
+- episode: number
+- act: number
+- prerequisites: string[]
+- unlocks: string[]
+- isMainStory: boolean
+
+متدها:
+- constructor()
+- addNode(node: StoryNode): void
+- addEdge(fromId: string, toId: string): void
+- getNode(id: string): StoryNode | null
+- getAvailableNodes(state: StoryState): StoryNode[]
+  - گره‌هایی که پیش‌نیازهایشان برآورده شده
+- getNextNodes(currentId: string, state: StoryState): StoryNode[]
+- getPath(startId: string, endId: string): string[] | null
+  - یافتن مسیر بین دو گره
+- validate(): boolean
+  - بررسی صحت گراف
+- getEstimatedPlaytime(): number
+  - تخمین زمان بازی
+
+═══════════════════════════════════════════
+بخش هفدهم: سیستم حافظه (src/narrative/MemorySystem.ts)
+═══════════════════════════════════════════
+
+کلاس MemorySystem:
+
+وظیفه: مدیریت خاطرات بازیکن و شخصیت‌ها.
+
+ساختار:
+- playerMemories: Memory[]
+- characterMemories: Map<CharacterId, Memory[]>
+- sharedMemories: Memory[]
+
+کلاس Memory:
+- id: string
+- timestamp: number
+- episode: number
+- type: 'event' | 'dialogue' | 'choice' | 'emotion'
+- description: string
+- characters: CharacterId[]
+- importance: 1 | 2 | 3 | 4 | 5
+- tags: string[]
+- isForgotten: boolean
+
+متدها:
+- constructor()
+- addMemory(memory: Memory): void
+  - اضافه کردن خاطره
+  - اگر بیش از حد شد: فراموش کردن کم‌اهمیت‌ترین
+- getMemories(characterId?: CharacterId): Memory[]
+  - دریافت خاطرات (همه یا برای شخصیت خاص)
+- getMemoriesByTag(tag: string): Memory[]
+- getRecentMemories(count: number): Memory[]
+- forgetMemory(id: string): void
+- hasMemory(description: string): boolean
+- getMemoryCount(): number
+- save(): void
+- load(): void
+
+استفاده‌ها:
+- شخصیت‌ها انتخاب‌های گذشته را به یاد می‌آورند
+- دیالوگ‌ها به خاطرات اشاره می‌کنند
+- ژورنال بازیکن خاطرات را نمایش می‌دهد
+- پایان‌بندی بر اساس خاطرات مهم
+
+═══════════════════════════════════════════
+بخش هجدهم: سیستم رابطه (src/narrative/RelationshipSystem.ts)
+═══════════════════════════════════════════
+
+کلاس RelationshipSystem:
+
+وظیفه: مدیریت رابطه بازیکن با شخصیت‌ها.
+
+ساختار:
+- relationships: Map<CharacterId, Relationship>
+
+کلاس Relationship:
+- characterId: CharacterId
+- level: number (0 تا 100)
+- stage: RelationshipStage
+- history: RelationshipEvent[]
+- trust: number (0 تا 100)
+- respect: number (0 تا 100)
+- affection: number (0 تا 100)
+
+سطوح رابطه:
+1. **غریبه** (۰-۱۹): شخصیت شما را نمی‌شناسد
+2. **آشنا** (۲۰-۳۹): شخصیت شما را می‌شناسد
+3. **دوست** (۴۰-۵۹): شخصیت به شما اعتماد دارد
+4. **همراه** (۶۰-۷۹): شخصیت با شما همراه می‌شود
+5. **یار** (۸۰-۱۰۰): شخصیت فداکاری می‌کند
+
+متدها:
+- constructor()
+- getRelationship(characterId: CharacterId): Relationship
+- changeRelationship(characterId: CharacterId, amount: number): void
+  - تغییر رابطه
+  - به‌روزرسانی سطح
+  - ثبت رویداد
+- getStage(characterId: CharacterId): RelationshipStage
+- canTrust(characterId: CharacterId): boolean
+- willFollow(characterId: CharacterId): boolean
+- willSacrifice(characterId: CharacterId): boolean
+- save(): void
+- load(): void
+
+تأثیر رابطه بر گیم‌پلی:
+- سطح بالا: دیالوگ‌های ویژه باز می‌شود
+- سطح بالا: شخصیت در مأموریت‌ها کمک می‌کند
+- سطح خیلی بالا: فداکاری در صحنه‌های بحرانی
+- سطح پایین: شخصیت همکاری نمی‌کند
+
+═══════════════════════════════════════════
+بخش نوزدهم: ردیاب انتخاب‌ها (src/narrative/ChoiceTracker.ts)
+═══════════════════════════════════════════
+
+کلاس ChoiceTracker:
+
+وظیفه: ردیابی تمام انتخاب‌های بازیکن.
+
+ساختار:
+- choices: Map<string, ChoiceRecord>
+- patterns: ChoicePattern[]
+
+کلاس ChoiceRecord:
+- nodeId: string
+- choiceId: string
+- timestamp: number
+- episode: number
+- context: string
+- consequences: string[]
+
+کلاس ChoicePattern:
+- id: string
+- description: string
+- choices: string[]
+- detected: boolean
+
+متدها:
+- constructor()
+- recordChoice(nodeId: string, choiceId: string, context: string): void
+- getChoice(nodeId: string): string | undefined
+- getChoicesByEpisode(episode: number): ChoiceRecord[]
+- getChoiceCount(): number
+- detectPatterns(): void
+  - شناسایی الگوهای انتخاب
+  - مثلاً: "بازیکن همیشه گزینه‌های صلح‌آمیز را انتخاب می‌کند"
+- getPlayerProfile(): PlayerProfile
+  - تحلیل شخصیت بازیکن بر اساس انتخاب‌ها
+- save(): void
+- load(): void
+
+الگوهای قابل شناسایی:
+- صلح‌طلب: انتخاب‌های غیرخشونت‌آمیز
+- قهرمان: انتخاب‌های فداکارانه
+- محتاط: انتخاب‌های کم‌ریسک
+- جسور: انتخاب‌های پرریسک
+- اجتماعی: تعامل زیاد با جمعیت
+- تنها: حرکت انفرادی
+
+═══════════════════════════════════════════
+بخش بیستم: سیستم پیامدها (src/narrative/ConsequenceSystem.ts)
+═══════════════════════════════════════════
+
+کلاس ConsequenceSystem:
+
+وظیفه: مدیریت پیامدهای انتخاب‌ها.
+
+ساختار:
+- activeConsequences: Consequence[]
+- pendingConsequences: Consequence[]
+- resolvedConsequences: Consequence[]
+
+کلاس Consequence:
+- id: string
+- sourceChoice: string
+- description: string
+- triggerCondition: DialogueCondition
+- effects: DialogueEffect[]
+- episode: number
+- isResolved: boolean
+
+متدها:
+- constructor()
+- addConsequence(consequence: Consequence): void
+  - اضافه کردن پیامد
+  - ممکن است فوراً اعمال شود یا بعداً
+- update(state: StoryState): void
+  - بررسی پیامدهای معلق
+  - اعمال پیامدهایی که شرایطشان برآورده شده
+- getActiveConsequences(): Consequence[]
+- getConsequencesByChoice(choiceId: string): Consequence[]
+- resolveConsequence(id: string): void
+- save(): void
+- load(): void
+
+انواع پیامد:
+
+1. **فوری**:
+   - بلافاصله بعد از انتخاب اعمال می‌شود
+   - مثال: تغییر رابطه
+
+2. **تأخیری**:
+   - بعد از چند صحنه یا اپیزود اعمال می‌شود
+   - مثال: شخصیتی که در اپیزود ۳ کمک کرد، در اپیزود ۷ ظاهر می‌شود
+
+3. **شرطی**:
+   - فقط در شرایط خاص اعمال می‌شود
+   - مثال: اگر باران بیاید، شخصیت چتر می‌آورد
+
+4. **زنجیره‌ای**:
+   - یک پیامد، پیامدهای دیگر را فعال می‌کند
+   - مثال: کمک به خانواده → آن‌ها در آینده کمک می‌کنند → آن کمک، شخصیت دیگری را نجات می‌دهد
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: سیستم پایان‌بندی (src/narrative/EndingSystem.ts)
+═══════════════════════════════════════════
+
+کلاس EndingSystem:
+
+وظیفه: محاسبه و مدیریت پایان‌بندی‌ها.
+
+ساختار:
+- endings: Map<EndingId, Ending>
+- progress: Map<EndingId, number>
+- selectedEnding: EndingId | null
+
+پایان‌بندی‌های اصلی:
+
+1. **پایان الف: «علم بر زمین نمی‌ماند»**:
+   - شرایط: روحیه جمعی بالا، جمعیت زیاد، پرچم حفظ شده
+   - توصیف: ایران پیروز می‌شود، پرچم در میدان اصلی بالا می‌ماند
+   - امتیاز مورد نیاز: ۸۰+
+
+2. **پایان ب: «شب‌های روشن»**:
+   - شرایط: روحیه متوسط، جمعیت متوسط، پرچم حفظ شده
+   - توصیف: جنگ تمام می‌شود، مردم به زندگی عادی برمی‌گردند
+   - امتیاز مورد نیاز: ۵۰-۷۹
+
+3. **پایان ج: «خاطره‌ها»**:
+   - شرایط: روحیه پایین یا پرچم از دست رفته
+   - توصیف: جنگ تمام می‌شود ولی خاطره شب‌ها باقی می‌ماند
+   - امتیاز مورد نیاز: <۵۰
+
+4. **پایان مخفی: «۲۰۱ شب»**:
+   - شرایط: تمام انتخاب‌های خاص، تمام دیالوگ‌های مخفی
+   - توصیف: یک شب اضافی، یک پرچم اضافی، یک امید اضافی
+   - امتیاز مورد نیاز: ۱۰۰ + شرایط خاص
+
+متدها:
+- constructor()
+- init(): void
+  - تعریف پایان‌بندی‌ها
+- updateProgress(state: StoryState): void
+  - به‌روزرسانی امتیاز هر پایان‌بندی
+- getProgress(): Map<EndingId, number>
+- getPredictedEnding(): EndingId
+  - پیش‌بینی پایان بر اساس وضعیت فعلی
+- selectEnding(): EndingId
+  - انتخاب نهایی
+- getEndingDetails(endingId: EndingId): Ending
+- save(): void
+- load(): void
+
+عوامل مؤثر بر پایان:
+- روحیه جمعی نهایی
+- تعداد جمعیت نهایی
+- وضعیت پرچم
+- روابط با شخصیت‌ها
+- انتخاب‌های کلیدی
+- مأموریت‌های تکمیل‌شده
+- خاطرات مهم
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: محتوای روایی - اپیزود ۱
+═══════════════════════════════════════════
+
+فایل Episode01.ts:
+
+عنوان: «شب اول»
+پرده: ۱
+مدت: ۴۵ دقیقه
+
+خلاصه:
+شب اول جنگ. سارا، دختر ۱۷ ساله، در خانه است که صدای انفجار می‌آید.
+او به خیابان می‌رود و اولین پرچم را می‌بیند.
+
+ساختار درخت دیالوگ:
+[گره ۱: راوی]
+"شب اول بود. هیچ‌کس باور نمی‌کرد که این شب، شروع چیزی باشد که ۲۰۰ شب ادامه پیدا کند."
+[گره ۲: راوی]
+"سارا در اتاقش بود. کتاب‌هایش باز بودند. فردا امتحان داشت."
+[گره ۳: سارا]
+"فقط یه امتحان ساده ریاضی بود. هیچ‌وقت فکر نمی‌کردم اون امتحان رو هیچ‌وقت ندَم."
+[گره ۴: صدای انفجار]
+(رویداد: صدای انفجار دوردست)
+[گره ۵: سارا]
+"اون صدا... اولین بار بود که می‌شنیدم. فکر کردم رعد و برقه."
+[گره ۶: انتخاب]
+الف: "از پنجره بیرون رو نگاه کن"
+ب: "به خانواده‌ات زنگ بزن"
+ج: "از خانه بیرون برو"
+[اگر الف انتخاب شود:]
+[گره ۷الف: سارا]
+"از پنجره نگاه کردم. آسمون... آسمون پر بود از نور. نه ستاره. نورهای دیگه."
+[اگر ب انتخاب شود:]
+[گره ۷ب: سارا]
+"گوشیم رو برداشتم. دستم می‌لرزید. شماره مامان رو گرفتم. بوق می‌خورد."
+[اگر ج انتخاب شود:]
+[گره ۷ج: سارا]
+"نمی‌دونم چرا، ولی پام رو کردم و رفتم بیرون. انگار یه چیزی صدام می‌کرد."
+[گره ۸: راوی]
+"هر سه راه، به یک جا ختم می‌شد. خیابان."
+[گره ۹: سارا در خیابان]
+"خیابون پر بود از آدم. همه نگاه آسمون بودن. بعضیا گریه می‌کردن. بعضیا دعا می‌خوندن."
+[گره ۱۰: انتخاب]
+الف: "به جمعیت نزدیک شو"
+ب: "کنار دیوار بایست و نگاه کن"
+ج: "به سمت میدان برو"
+[ادامه بسته به انتخاب...]
+
+
+متغیرهای این اپیزود:
+- سارا_بیرون_رفت: boolean
+- سارا_پرچم_دید: boolean
+- سارا_با_حاجرضا_ملاقات_کرد: boolean
+- روحیه_سارا: number (0-100)
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: محتوای روایی - اپیزود ۲
+═══════════════════════════════════════════
+
+فایل Episode02.ts:
+
+عنوان: «اولین پرچم»
+پرده: ۱
+مدت: ۵۰ دقیقه
+
+خلاصه:
+سارا اولین پرچم را در دست می‌گیرد. حاج‌رضا را ملاقات می‌کند.
+اولین تجمع کوچک شکل می‌گیرد.
+
+نقاط کلیدی:
+- ملاقات با حاج‌رضا
+- اولین گفتگو درباره جنگ اول
+- لحظه برداشتن پرچم
+- اولین شعار جمعی
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: محتوای روایی - اپیزود ۳ تا ۱۰
+═══════════════════════════════════════════
+
+هر اپیزود یک فایل جداگانه دارد. خلاصه:
+
+**اپیزود ۳: «خیابان‌های بیدار»**
+- معرفی مهدی (آتش‌نشان)
+- اولین بمباران نزدیک
+- نجات خانواده از زیر آوار
+
+**اپیزود ۴: «باران و پرچم»**
+- شروع باران
+- چالش نگه داشتن پرچم در باران
+- معرفی فاطمه (معلم)
+
+**اپیزود ۵: «۴۰۰ شهر»**
+- گسترش تجمعات به شهرهای دیگر
+- معرفی یوسف (اسکیت‌باز)
+- اتصال شهرها
+
+**اپیزود ۶: «سقوط و برخاستن»**
+- بحران روحیه
+- خستگی مردم
+- لحظه ناامیدی
+
+**اپیزود ۷: «شب دویستم»**
+- اوج حماسه
+- بزرگترین تجمع
+- پرچم ۵۰ متری
+
+**اپیزود ۸: «علم بر زمین نمی‌ماند»**
+- پایان جنگ
+- میراث شب‌ها
+- انتخاب نهایی
+
+**اپیزود ۹: «خاطره‌ها»**
+- بازگشت به زندگی عادی
+- خاطرات شب‌ها
+- دیدار مجدد شخصیت‌ها
+
+**اپیزود ۱۰: «فردا»**
+- آینده
+- نسل بعد
+- پرچم همچنان بالاست
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: داستان‌های شخصیت‌ها
+═══════════════════════════════════════════
+
+فایل SaraStory.ts:
+- خط داستانی سارا
+- ۱۵ دیالوگ اصلی
+- ۵ انتخاب کلیدی
+- پایان‌بندی اختصاصی
+
+فایل HajRezaStory.ts:
+- خط داستانی حاج‌رضا
+- فلش‌بک به جنگ اول
+- انتقال پرچم به سارا
+- ۱۲ دیالوگ اصلی
+
+فایل MehdiStory.ts:
+- خط داستانی مهدی
+- صحنه‌های نجات
+- کشمکش بین وظیفه و حضور
+- ۱۰ دیالوگ اصلی
+
+فایل FatemehStory.ts:
+- خط داستانی فاطمه
+- کلاس درس در خیابان
+- مدیریت محله
+- ۱۰ دیالوگ اصلی
+
+فایل YousefStory.ts:
+- خط داستانی یوسف
+- اسکیت با پرچم
+- انرژی جوانی
+- ۸ دیالوگ اصلی
+
+فایل DrNouriStory.ts:
+- خط داستانی دکتر نوری
+- تحلیل روحی جامعه
+- مونولوگ‌های شبانه
+- ۱۲ دیالوگ اصلی
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: ژورنال خاطرات (src/ui/MemoryJournal.ts)
+═══════════════════════════════════════════
+
+کلاس MemoryJournal:
+
+وظیفه: نمایش خاطرات بازیکن به صورت بصری.
+
+طراحی:
+- صفحه تمام‌صفحه با پس‌زمینه کاغذ قدیمی
+- خاطرات به صورت کارت‌های کوچک
+- هر کارت شامل:
+  - تاریخ (شب چندم)
+  - توصیف کوتاه
+  - شخصیت‌های مرتبط
+  - اهمیت (ستاره)
+- فیلتر بر اساس:
+  - اپیزود
+  - شخصیت
+  - نوع (رویداد، دیالوگ، انتخاب، احساس)
+- جستجو در خاطرات
+- خط زمانی (timeline) در پایین
+
+متدها:
+- constructor(memorySystem: MemorySystem)
+- show(): void
+- hide(): void
+- update(): void
+- filterByEpisode(episode: number): void
+- filterByCharacter(characterId: CharacterId): void
+- search(query: string): Memory[]
+
+═══════════════════════════════════════════
+بخش بیست‌وهفتم: ردیاب رابطه (src/ui/RelationshipTracker.ts)
+═══════════════════════════════════════════
+
+کلاس RelationshipTracker:
+
+وظیفه: نمایش وضعیت رابطه با شخصیت‌ها.
+
+طراحی:
+- ۶ کارت شخصیت در یک ردیف
+- هر کارت شامل:
+  - پرتره کوچک
+  - نام شخصیت
+  - نوار رابطه (۰ تا ۱۰۰)
+  - سطح رابطه (غریبه، آشنا، دوست، همراه، یار)
+  - آیکون وضعیت (قلب برای همراه، ستاره برای یار)
+- کلیک روی کارت: جزئیات بیشتر
+  - تاریخچه رابطه
+  - رویدادهای مهم
+  - دیالوگ‌های به یاد ماندنی
+
+متدها:
+- constructor(relationshipSystem: RelationshipSystem)
+- show(): void
+- hide(): void
+- update(): void
+- selectCharacter(characterId: CharacterId): void
+
+═══════════════════════════════════════════
+بخش بیست‌وهشتم: عنوان اپیزود (src/ui/EpisodeTitleCard.ts)
+═══════════════════════════════════════════
+
+کلاس EpisodeTitleCard:
+
+وظیفه: نمایش عنوان اپیزود در شروع هر اپیزود.
+
+طراحی:
+- صفحه سیاه
+- متن با فونت بزرگ و زیبا
+- انیمیشن فید این (۲ ثانیه)
+- نمایش:
+  - "پرده اول"
+  - "اپیزود ۱"
+  - "شب اول"
+- انیمیشن فید اوت (۲ ثانیه)
+- صدای ملایم موسیقی
+
+متدها:
+- constructor()
+- show(episode: Episode): Promise<void>
+  - نمایش عنوان
+  - صبر برای پایان انیمیشن
+- hide(): void
+
+═══════════════════════════════════════════
+بخش بیست‌ونهم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن dialogueManager: DialogueManager
+   - اضافه کردن narrativeManager: NarrativeManager
+   - در init(): مقداردهی اولیه
+   - در update(): به‌روزرسانی دیالوگ
+   - در render(): رندر دیالوگ
+
+2. در src/main.ts:
+   - ساخت DialogueManager و NarrativeManager
+   - شروع اپیزود ۱ در ابتدای بازی
+   - اضافه کردن کنترل‌های جدید:
+     - Space: ادامه دیالوگ
+     - ۱ تا ۴: انتخاب سریع
+     - J: باز کردن ژورنال
+     - R: باز کردن ردیاب رابطه
+     - Esc: رد کردن دیالوگ (با تأیید)
+
+3. در src/character/Character.ts:
+   - اضافه کردن متد startDialogue()
+   - اضافه کردن متد getDialogueTree()
+   - اضافه کردن فیلد relationshipLevel
+
+4. در src/crowd/CrowdManager.ts:
+   - اضافه کردن متد triggerCrowdEvent()
+   - اتصال رویدادهای دیالوگ به جمعیت
+
+5. در src/world/WorldManager.ts:
+   - اضافه کردن نقاط تعامل برای دیالوگ
+   - فعال/غیرفعال کردن مناطق بر اساس اپیزود
+
+6. در src/audio/AudioManager.ts:
+   - اضافه کردن صداهای دیالوگ
+   - کاهش صدای محیط هنگام دیالوگ
+
+7. در src/ui/HUD.ts:
+   - اضافه کردن آیکون‌های جدید:
+     - آیکون ژورنال (J)
+     - آیکون رابطه (R)
+     - آیکون اپیزود
+
+═══════════════════════════════════════════
+بخش سی‌ام: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام متن‌ها به فارسی و با جهت راست به چپ
+2. پشتیبانی کامل از یونیکد فارسی
+3. پشتیبانی از نیم‌فاصله در متن
+4. شکستن خط هوشمند برای فارسی
+5. انیمیشن تایپ با سرعت قابل تنظیم
+6. ذخیره خودکار وضعیت داستان
+7. بارگذاری تدریجی محتوای روایی
+8. کش کردن درخت‌های دیالوگ
+9. بدون "any" و "@ts-ignore"
+10. تایپ‌های کامل TypeScript
+11. هر فایل حداکثر ۵۰۰ خط
+12. کامنت‌ها به فارسی
+13. مدیریت حافظه: کش کردن متن‌های رندر شده
+14. عملکرد: رندر متن کمتر از ۵ میلی‌ثانیه
+15. پشتیبانی از ۱۲,۰۰۰+ خط دیالوگ
+
+═══════════════════════════════════════════
+بخش سی‌ویکم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. عنوان اپیزود ۱ ظاهر شود:
+   - "پرده اول"
+   - "اپیزود ۱"
+   - "شب اول"
+3. کات‌سین افتتاحیه پخش شود
+4. اولین دیالوگ شروع شود:
+   - راوی: "شب اول بود..."
+   - متن با انیمیشن تایپ نمایش داده شود
+   - پرتره گوینده نمایش داده شود
+5. با Space یا کلیک، دیالوگ ادامه یابد
+6. در نقاط انتخاب:
+   - ۲ تا ۴ انتخاب نمایش داده شود
+   - با ۱ تا ۴ یا کلیک انتخاب شود
+   - انتخاب در حافظه ثبت شود
+7. با J: ژورنال باز شود:
+   - خاطرات نمایش داده شوند
+   - فیلتر و جستجو کار کند
+8. با R: ردیاب رابطه باز شود:
+   - ۶ شخصیت با نوار رابطه نمایش داده شوند
+9. انتخاب‌ها بر داستان اثر بگذارند:
+   - دیالوگ‌های بعدی تغییر کنند
+   - رابطه با شخصیت‌ها تغییر کند
+10. همه چیز روان و بدون لگ
+11. هیچ خطای کنسولی نباشد
+12. متن‌های فارسی درست نمایش داده شوند
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

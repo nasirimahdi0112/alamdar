@@ -1,0 +1,562 @@
+یک پروژه بازی تحت وب با مشخصات زیر از صفر مطلق بساز. این اولین قدم از ساخت بازی «علم‌دار: ۲۰۰ شب حماسه» است. تمام کدها باید تولیدی، قابل اجرا، و بدون هیچ وابستگی به فایل خارجی باشند.
+
+═══════════════════════════════════════════
+بخش اول: ساختار پروژه
+═══════════════════════════════════════════
+
+ساختار پوشه‌ها را دقیقاً به این شکل بساز:
+
+alamdar/
+├── index.html
+├── package.json
+├── vite.config.js
+├── tsconfig.json
+├── public/
+│   ├── favicon.svg
+│   └── manifest.json
+├── src/
+│   ├── main.ts
+│   ├── config/
+│   │   ├── constants.ts
+│   │   ├── settings.ts
+│   │   └── types.ts
+│   ├── core/
+│   │   ├── Engine.ts
+│   │   ├── GameLoop.ts
+│   │   ├── SceneManager.ts
+│   │   ├── Time.ts
+│   │   └── EventBus.ts
+│   ├── renderer/
+│   │   ├── Renderer.ts
+│   │   ├── WebGPURenderer.ts
+│   │   ├── WebGL2Fallback.ts
+│   │   ├── Camera.ts
+│   │   ├── ShaderModule.ts
+│   │   ├── Pipeline.ts
+│   │   ├── BufferManager.ts
+│   │   ├── TextureManager.ts
+│   │   └── shaders/
+│   │       ├── flag.vert.wgsl
+│   │       ├── flag.frag.wgsl
+│   │       ├── ground.vert.wgsl
+│   │       ├── ground.frag.wgsl
+│   │       ├── sky.vert.wgsl
+│   │       └── sky.frag.wgsl
+│   ├── physics/
+│   │   ├── ClothSimulation.ts
+│   │   ├── VerletIntegration.ts
+│   │   ├── Constraint.ts
+│   │   ├── WindForce.ts
+│   │   └── CollisionDetector.ts
+│   ├── entities/
+│   │   ├── Entity.ts
+│   │   ├── Flag.ts
+│   │   ├── FlagPole.ts
+│   │   └── Ground.ts
+│   ├── math/
+│   │   ├── Vec3.ts
+│   │   ├── Mat4.ts
+│   │   ├── Quaternion.ts
+│   │   └── MathUtils.ts
+│   ├── input/
+│   │   ├── InputManager.ts
+│   │   ├── Keyboard.ts
+│   │   └── Mouse.ts
+│   ├── ui/
+│   │   ├── UIManager.ts
+│   │   ├── HUD.ts
+│   │   └── LoadingScreen.ts
+│   └── styles/
+│       └── main.css
+└── README.md
+
+═══════════════════════════════════════════
+بخش دوم: فایل‌های پیکربندی
+═══════════════════════════════════════════
+
+فایل package.json:
+- نام پروژه: "alamdar-game"
+- نسخه: "0.1.0"
+- تایپ: "module"
+- وابستگی‌ها: فقط "vite" به عنوان devDependency
+- اسکریپت‌ها:
+  - "dev": "vite --host"
+  - "build": "vite build"
+  - "preview": "vite preview"
+- هیچ وابستگی خارجی دیگری نباشد. تمام موتور بازی از صفر نوشته می‌شود.
+
+فایل vite.config.js:
+- پلاگین مخصوص WGSL shaders بساز که فایل‌های .wgsl را به عنوان string ایمپورت کند
+- سرور توسعه روی پورت 3000
+- Hot Module Replacement فعال
+
+فایل tsconfig.json:
+- target: "ES2022"
+- module: "ESNext"
+- moduleResolution: "bundler"
+- strict: true
+- paths alias: "@" به "./src"
+
+═══════════════════════════════════════════
+بخش سوم: فایل index.html
+═══════════════════════════════════════════
+
+- DOCTYPE html5
+- عنوان: "علم‌دار | ۲۰۰ شب حماسه"
+- زبان: fa، جهت: rtl
+- متا تگ‌های viewport، description، theme-color
+- یک تگ <canvas id="game-canvas"> تمام‌صفحه
+- یک <div id="ui-overlay"> برای رابط کاربری
+- یک <div id="loading-screen"> با انیمیشن لودینگ
+- لینک به main.css و main.ts
+- فونت سیستمی فارسی (بدون وابستگی خارجی)
+
+═══════════════════════════════════════════
+بخش چهارم: سیستم ریاضی (src/math/)
+═══════════════════════════════════════════
+
+کلاس Vec3:
+- constructor(x, y, z) با مقادیر پیش‌فرض 0
+- متدهای استاتیک: zero(), one(), up(), right(), forward()
+- add(v), sub(v), scale(s), dot(v), cross(v)
+- length(), lengthSquared(), normalize(), clone()
+- lerp(v, t), distance(v)
+- toArray(): Float32Array برای ارسال به GPU
+- تمام عملیات‌ها بدون ایجاد شیء جدید (مگر در موارد ضروری) برای بهینه‌سازی GC
+
+کلاس Mat4:
+- constructor() با ماتریس identity
+- static identity(), static perspective(fov, aspect, near, far)
+- static lookAt(eye, target, up)
+- static translation(x, y, z), static rotation(axis, angle), static scale(x, y, z)
+- multiply(m), transformPoint(v), transformDirection(v)
+- invert(), transpose()
+- toArray(): Float32Array
+
+کلاس Quaternion:
+- constructor(x, y, z, w)
+- static fromAxisAngle(axis, angle)
+- static fromEuler(x, y, z)
+- multiply(q), normalize(), conjugate()
+- toMat4(): Mat4
+- slerp(q, t)
+
+کلاس MathUtils:
+- clamp(value, min, max)
+- lerp(a, b, t)
+- smoothstep(edge0, edge1, x)
+- degToRad(deg), radToDeg(rad)
+- randomRange(min, max)
+
+═══════════════════════════════════════════
+بخش پنجم: هسته موتور (src/core/)
+═══════════════════════════════════════════
+
+کلاس Time:
+- deltaTime: number (ثانیه)
+- elapsedTime: number
+- frameCount: number
+- fps: number (میانگین ۶۰ فریم اخیر)
+- update(timestamp: number): void
+- ثابت‌های FIXED_TIMESTEP = 1/120 و MAX_DELTA = 0.1
+
+کلاس EventBus:
+- on(event: string, callback: Function): void
+- off(event: string, callback: Function): void
+- emit(event: string, data?: any): void
+- once(event: string, callback: Function): void
+- ساختار داخلی: Map<string, Set<Function>>
+
+کلاس GameLoop:
+- constructor(updateFn, renderFn)
+- start(), stop(), pause(), resume()
+- حلقه با requestAnimationFrame
+- Fixed timestep برای فیزیک (۱۲۰ بار در ثانیه)
+- Variable timestep برای رندر
+- تشخیص و مدیریت حالت‌های: در حال اجرا، متوقف، معلق
+- هنگام توقف تب مرورگر (visibilitychange) حلقه را pause کن
+
+کلاس SceneManager:
+- آرایه‌ای از صحنه‌ها
+- صحنه فعال فعلی
+- addScene(name, scene), removeScene(name)
+- switchScene(name) با ترنزیشن اختیاری
+- هر صحنه متدهای: init(), update(dt), render(), destroy()
+
+کلاس Engine:
+- مدیریت کل چرخه حیات بازی
+- مقداردهی اولیه: رندرر، فیزیک، ورودی، صدا
+- متد init(canvas): Promise<void>
+- متد start(): void
+- متد shutdown(): void
+- مدیریت state بازی: LOADING, MENU, PLAYING, PAUSED, CUTSCENE
+- یکپارچه‌سازی تمام زیرسیستم‌ها
+
+═══════════════════════════════════════════
+بخش ششم: رندرر (src/renderer/)
+═══════════════════════════════════════════
+
+کلاس Renderer (abstract):
+- init(canvas): Promise<boolean>
+- resize(width, height): void
+- render(scene, camera): void
+- dispose(): void
+- پشتیبانی از WebGPU با تشخیص خودکار:
+  if (navigator.gpu) → WebGPURenderer
+  else → WebGL2Fallback
+
+کلاس WebGPURenderer extends Renderer:
+- مقداردهی اولیه:
+  1. درخواست adapter با قدرت‌ترین گزینه
+  2. درخواست device با صف محاسبات
+  3. تنظیم context با فرمت ترجیحی
+  4. تنظیم depth texture با فرمت "depth24plus"
+  5. تنظیم multisample با 4x MSAA
+- ساخت pipeline‌ها:
+  - flagPipeline: برای رندر پرچم
+  - groundPipeline: برای رندر زمین
+  - skyPipeline: برای رندر آسمان شب
+- مدیریت uniform buffer‌ها:
+  - Camera UBO: projection, view, position
+  - Scene UBO: time, windDirection, windStrength, lightDir
+  - Object UBO: model matrix, color
+- رندر پاس‌ها:
+  1. Sky pass (بدون depth write)
+  2. Ground pass
+  3. Flag pass (با alpha blending)
+- مدیریت Command Encoder و Queue
+
+کلاس Camera:
+- position: Vec3
+- target: Vec3
+- up: Vec3
+- fov: number (پیش‌فرض 60)
+- near: 0.1, far: 1000
+- aspect: محاسبه خودکار از سایز بوم
+- getViewMatrix(): Mat4
+- getProjectionMatrix(): Mat4
+- متدهای حرکتی:
+  - orbitAround(target, deltaTheta, deltaPhi)
+  - zoom(delta)
+  - pan(dx, dy)
+- smooth follow با lerp برای حرکت نرم
+
+کلاس ShaderModule:
+- بارگذاری و کامپایل شیدرهای WGSL
+- کش کردن ماژول‌های کامپایل‌شده
+- گزارش خطای کامپایل با جزئیات
+
+کلاس BufferManager:
+- ساخت و مدیریت Vertex, Index, Uniform, Storage buffers
+- متد createVertexBuffer(data, usage)
+- متد createIndexBuffer(data)
+- متد createUniformBuffer(size)
+- متد updateBuffer(buffer, data, offset)
+- مدیریت GPU buffer alignment (256 bytes)
+
+کلاس TextureManager:
+- بارگذاری تکسچرها از آدرس
+- ساخت تکسچر از داده خام
+- تولید تکسچرهای پروسیجرال (بدون فایل خارجی):
+  - تکسچر پارچه پرچم (راه‌راه سبز/سفید/قرمز با آرم)
+  - تکسچر زمین (سنگفرش/آسفالت)
+  - تکسچر آسمان شب (ستاره‌ها)
+- مدیریت sampler‌ها
+
+═══════════════════════════════════════════
+بخش هفتم: شیدرها (src/renderer/shaders/)
+═══════════════════════════════════════════
+
+فایل flag.vert.wgsl:
+- ورودی: موقعیت رأس، نرمال، مختصات بافت، وزن‌های فیزیک
+- Uniform: model, view, projection matrices
+- Uniform: time, windVector
+- خروجی: موقعیت کلیپ، نرمال جهانی، مختصات بافت، عمق
+- جابجایی رأس‌ها بر اساس داده فیزیک (از Storage Buffer)
+
+فایل flag.frag.wgsl:
+- ورودی: نرمال، مختصات بافت، عمق
+- Uniform: lightDirection, ambientColor, sunColor
+- Uniform: flagTexture
+- محاسبات:
+  1. نمونه‌برداری از تکسچر پرچم
+  2. نورپردازی diffuse + ambient
+  3. نورپردازی ساده specular (Blinn-Phong)
+  4. مه (fog) بر اساس عمق برای حس شب
+  5. خروجی: رنگ نهایی با آلفا
+
+فایل ground.vert.wgsl:
+- ماتریس‌های استاندارد
+- مختصات جهان برای تکرار تکسچر
+
+فایل ground.frag.wgsl:
+- تکسچر تکرارشونده سنگفرش
+- نورپردازی ساده
+- مه شب
+
+فایل sky.vert.wgsl:
+- ساخت یک کره بزرگ دور صحنه
+- فقط مختصات جهت‌دار برای خروجی
+
+فایل sky.frag.wgsl:
+- گرادیان آسمان شب (آبی تیره به سیاه)
+- ستاره‌های پروسیجرال با نویز
+- ماه با هاله نور
+- امکان نمایش نور موشک در آسمان (خط نوری متحرک)
+
+═══════════════════════════════════════════
+بخش هشتم: فیزیک پارچه (src/physics/)
+═══════════════════════════════════════════
+
+کلاس VerletIntegration:
+- ساختار ذره: { position: Vec3, previousPosition: Vec3, pinned: boolean, mass: number }
+- update(dt):
+  برای هر ذره:
+    اگر pinned نیست:
+      velocity = position - previousPosition
+      velocity *= damping (0.98)
+      velocity += gravity * dt * dt
+      velocity += windForce * dt * dt
+      previousPosition = position
+      position += velocity
+- اعمال قیدها (constraints) بعد از انتگرال‌گیری
+
+کلاس Constraint:
+- دو ذره و فاصله استراحت
+- حل قید:
+  1. محاسبه فاصله فعلی
+  2. محاسبه اختلاف
+  3. جابجایی هر ذره به اندازه نیمی از اختلاف
+  4. اگر یک ذره pinned باشد، فقط ذره دیگر جابجا شود
+- تکرار حل قید: حداقل ۵ بار در هر فریم
+
+کلاس ClothSimulation:
+- constructor(width, height, segmentsX, segmentsY, position)
+- ساخت شبکه ذرات:
+  - تعداد ذرات: (segmentsX+1) * (segmentsY+1)
+  - فاصله بین ذرات: width/segmentsX و height/segmentsY
+  - ذرات ستون اول (سمح چپ) pinned هستند (به میله پرچم وصل‌اند)
+- ساخت قیدها:
+  - قیدهای ساختاری (افقی و عمودی)
+  - قیدهای برشی (قطری)
+  - قیدهای خمشی (فاصله ۲)
+- اعمال نیروی باد:
+  - بردار باد با جهت و شدت متغیر
+  - باد سینوسی: شدت = base + sin(time * freq) * amplitude
+  - توربولانس: نویز پرلین برای واقع‌گرایی
+  - باد بر اساس نرمال سطح: اگر پرچم رو به باد باشد، نیرو بیشتر
+- متد update(dt):
+  1. محاسبه نیروی باد
+  2. انتگرال‌گیری Verlet
+  3. حل قیدها (۵+ تکرار)
+  4. برخورد با میله پرچم (ذرات pinned)
+  5. برخورد با زمین (ذرات پایین‌تر از y=0)
+- متد getPositionData(): Float32Array
+  - تمام موقعیت ذرات برای ارسال به GPU
+- متد getNormalData(): Float32Array
+  - محاسبه نرمال هر رأس از مثلث‌های مجاور
+- پارامترهای قابل تنظیم:
+  - gravity: -9.81
+  - windStrength: 0 تا 10
+  - windDirection: Vec3
+  - damping: 0.98
+  - stiffness: 0 تا 1
+  - iterationCount: 5 تا 15
+
+کلاس WindForce:
+- بردار جهت باد
+- شدت پایه
+- نوسان سینوسی با فرکانس و دامنه قابل تنظیم
+- توربولانس با نویز ساده
+- محاسبه نیرو بر اساس زاویه بین باد و نرمال سطح
+- متد getForce(time, position): Vec3
+
+کلاس CollisionDetector:
+- برخورد ذرات با زمین (صفحه y=0)
+- برخورد با میله پرچم (استوانه)
+- پاسخ برخورد: برگشت با ضریب اصطکاک
+
+═══════════════════════════════════════════
+بخش نهم: موجودیت‌ها (src/entities/)
+═══════════════════════════════════════════
+
+کلاس Entity (abstract):
+- id: string (منحصر به فرد)
+- name: string
+- transform: { position: Vec3, rotation: Quaternion, scale: Vec3 }
+- visible: boolean
+- abstract update(dt): void
+- abstract render(renderer): void
+- abstract destroy(): void
+
+کلاس Flag extends Entity:
+- cloth: ClothSimulation
+- flagWidth: 3 (متر)
+- flagHeight: 2 (متر)
+- segmentsX: 40
+- segmentsY: 25
+- poleHeight: 5 (متر)
+- رنگ‌های پرچم ایران: سبز (#239F40)، سفید (#FFFFFF)، قرمز (#DA0000)
+- لوگوی الله در وسط (با پروسیجرال یا تکسچر تولیدی)
+- متد generateFlagTexture():
+  - ساخت تکسچر 1024x683 پیکسل
+  - سه نوار افقی مساوی
+  - لوگوی ساده‌شده در مرکز
+  - نوشته "الله اکبر" به صورت ساده در لبه‌ها
+- متد update(dt):
+  - به‌روزرسانی فیزیک پارچه
+  - ارسال داده‌ها به GPU
+- متد render(renderer):
+  - رندر میله پرچم (استوانه ساده)
+  - رندر پارچه با شیدر پرچم
+
+کلاس FlagPole extends Entity:
+- استوانه فلزی با ارتفاع ۵ متر
+- شعاع ۰.۰۳ متر
+- رنگ نقره‌ای/خاکستری
+- پایه در زمین
+
+کلاس Ground extends Entity:
+- صفحه بزرگ ۲۰۰x۲۰۰ متر
+- تکسچر پروسیجرال سنگفرش
+- در مختصات y=0
+
+═══════════════════════════════════════════
+بخش دهم: ورودی (src/input/)
+═══════════════════════════════════════════
+
+کلاس InputManager:
+- مدیریت یکپارچه کیبورد و ماوس
+- isKeyDown(key), isKeyPressed(key), isKeyReleased(key)
+- getMousePosition(), isMouseButtonDown(button)
+- getMouseDelta(): { dx, dy }
+- getScrollDelta(): number
+- متد به‌روزرسانی در هر فریم
+- جلوگیری از رفتارهای پیش‌فرض مرورگر (مثلاً اسکرول)
+
+کلاس Keyboard:
+- ردیابی وضعیت کلیدها با keydown/keyup
+- پشتیبانی از کلیدهای فارسی و انگلیسی
+
+کلاس Mouse:
+- ردیابی موقعیت، کلیک، درگ، اسکرول
+- تبدیل مختصات صفحه به مختصات نرمال‌شده (-1 تا 1)
+
+═══════════════════════════════════════════
+بخش یازدهم: رابط کاربری اولیه (src/ui/)
+═══════════════════════════════════════════
+
+کلاس UIManager:
+- مدیریت لایه‌های UI
+- نمایش/پنهان کردن عناصر
+
+کلاس LoadingScreen:
+- انیمیشن لودینگ با پرچم ایران
+- متن: "علم‌دار | در حال بارگذاری..."
+- نوار پیشرفت
+- هنگام آماده شدن، با فید محو شود
+
+کلاس HUD:
+- گوشه بالا-راست: شماره شب ("شب اول")
+- گوشه بالا-چپ: تعداد فریم بر ثانیه (FPS)
+- گوشه پایین-راست: کنترل‌ها
+  - "درگ ماوس: چرخش دوربین"
+  - "اسکرول: زوم"
+  - "کلید ۱ تا ۵: تغییر شدت باد"
+- فونت فارسی، رنگ سفید با سایه مشکی
+- شفافیت ۰.۷
+
+═══════════════════════════════════════════
+بخش دوازدهم: فایل اصلی (src/main.ts)
+═══════════════════════════════════════════
+
+- ساخت نمونه از Engine
+- مقداردهی اولیه با کانواس
+- ساخت صحنه اصلی:
+  1. دوربین در موقعیت (0, 3, 8) رو به پرچم
+  2. زمین سنگفرش
+  3. میله پرچم در مرکز
+  4. پرچم ایران با فیزیک پارچه فعال
+  5. آسمان شب با ستاره
+  6. نور ماه از زاویه بالا-چپ
+- تنظیمات اولیه باد:
+  - جهت: از چپ به راست (1, 0, 0.3)
+  - شدت پایه: ۳
+  - نوسان: سینوسی با فرکانس ۰.۵ و دامنه ۱.۵
+- کنترل دوربین:
+  - درگ ماوس: چرخش حول پرچم
+  - اسکرول: زوم (محدودیت ۳ تا ۲۰ متر)
+- کنترل باد:
+  - کلیدهای ۱ تا ۵: شدت باد ۱، ۲، ۳، ۵، ۸
+  - کلید W: تغییر جهت باد به صورت تصادفی
+- حلقه اصلی:
+  1. ورودی → ۲. فیزیک → ۳. رندر → ۴. UI
+- نمایش لودینگ اسکریین تا آماده شدن همه چیز
+- هندل کردن خطاها با پیام فارسی
+
+═══════════════════════════════════════════
+بخش سیزدهم: استایل (src/styles/main.css)
+═══════════════════════════════════════════
+
+- ریست کامل: *, *::before, *::after { margin:0; padding:0; box-sizing:border-box }
+- html, body: width:100%, height:100%, overflow:hidden, background:#0a0a14
+- canvas: display:block, width:100%, height:100%, touch-action:none
+- #ui-overlay: position:fixed, inset:0, pointer-events:none, z-index:10
+- #loading-screen: position:fixed, inset:0, display:flex, flex-direction:column, align-items:center, justify-content:center, background:#0a0a14, z-index:100, transition: opacity 1s
+- انیمیشن لودینگ: یک پرچم ساده با CSS که موج می‌خورد
+- فونت: "Segoe UI", Tahoma, Arial, sans-serif
+- جهت متن: rtl
+- رنگ متن: #ffffff با سایه
+- انیمیشن فید برای محو شدن لودینگ
+
+═══════════════════════════════════════════
+بخش چهاردهم: فایل README.md
+═══════════════════════════════════════════
+
+- عنوان: علم‌دار | ۲۰۰ شب حماسه
+- توضیح مختصر پروژه
+- پیش‌نیازها: Node.js 18+
+- نصب و اجرا:
+  1. npm install
+  2. npm run dev
+  3. باز کردن http://localhost:3000
+- کنترل‌ها
+- ساختار پروژه
+- وضعیت: فاز ۱ - پی‌ریزی
+
+═══════════════════════════════════════════
+بخش پانزدهم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام کد با TypeScript و تایپ‌های کامل نوشته شود
+2. هیچ کتابخانه خارجی استفاده نشود (فقط Vite برای بیلد)
+3. تکسچرها همگی پروسیجرال تولید شوند (بدون فایل تصویر خارجی)
+4. فیزیک پارچه باید در هر فریم اجرا شود و نتیجه به GPU ارسال شود
+5. رندر باید ۶۰ فریم بر ثانیه باشد
+6. کد باید ماژولار و قابل توسعه باشد
+7. تمام کامنت‌ها به فارسی باشند
+8. هر فایل حداکثر ۵۰۰ خط باشد
+9. از هیچ "any" تایپ استفاده نشود
+10. مدیریت حافظه: هیچ حافظه‌نشتی نباید وجود داشته باشد
+11. WebGPU اولویت اول، ولی اگر مرورگر پشتیبانی نکرد، پیام خطای فارسی نمایش داده شود
+12. کد باید با "npm run dev" مستقیماً اجرا شود بدون هیچ مرحله اضافه
+
+═══════════════════════════════════════════
+بخش شانزدهم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی پروژه را اجرا می‌کنم باید ببینم:
+1. یک صفحه لودینگ با انیمیشن پرچم
+2. بعد از لود: صحنه سه‌بعدی شب
+3. آسمان تاریک با ستاره‌ها و ماه
+4. زمین سنگفرش
+5. یک میله پرچم در مرکز
+6. پرچم ایران که در باد تکان می‌خورد (فیزیک واقعی پارچه)
+7. پرچم در باد موج می‌خورد، نه خیلی سفت و نه خیلی شل
+8. دوربین با درگ ماوس حول پرچم می‌چرخد
+9. با اسکرول زوم می‌شود
+10. با کلیدهای ۱ تا ۵ باد تغییر می‌کند
+11. در گوشه تصویر: "شب اول" و FPS و راهنمای کنترل‌ها
+12. همه چیز روان و بدون لگ
+
+تمام فایل‌ها را کامل بنویس. هیچ فایلی را خلاصه نکن. هیچ بخشی را با "// ... بقیه کد" رد نکن. هر فایل باید کامل و قابل اجرا باشد.
