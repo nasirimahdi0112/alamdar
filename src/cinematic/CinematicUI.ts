@@ -163,6 +163,13 @@ export class CinematicUI {
     this.subtitleWrap?.classList.add('hidden');
   }
 
+  /** تنظیم اندازه قلم زیرنویس سینمایی بر اساس تنظیمات بازیکن */
+  public setSubtitleSize(size: 'small' | 'medium' | 'large'): void {
+    if (!this.subtitleWrap) return;
+    this.subtitleWrap.classList.remove('subtitle-size-small', 'subtitle-size-medium', 'subtitle-size-large');
+    this.subtitleWrap.classList.add(`subtitle-size-${size}`);
+  }
+
   public showSkipIndicator(): void {
     if (!this.skippable) return;
     this.skipIndicatorEl?.classList.remove('hidden');

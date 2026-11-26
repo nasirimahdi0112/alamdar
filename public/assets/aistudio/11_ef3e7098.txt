@@ -1,0 +1,1400 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+تمام ۱۰ فاز اصلی (رندر، صوتی، محیط شهری، کاراکتر، جمعیت، دیالوگ، آب‌وهوا، مأموریت، کات‌سین، شب‌شمار) ساخته شده‌اند.
+اکنون فاز ۱۱ را اضافه کن: سیستم بهینه‌سازی عملکرد جامع با پروفایلینگ،
+مدیریت منابع، کاهش مصرف حافظه، و تضمین فریم‌ریت پایدار.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── performance/
+│   ├── PerformanceManager.ts
+│   ├── Profiler.ts
+│   ├── FrameProfiler.ts
+│   ├── GPUMonitor.ts
+│   ├── MemoryMonitor.ts
+│   ├── CPUMonitor.ts
+│   ├── PerformanceStats.ts
+│   ├── PerformanceWarning.ts
+│   ├── PerformanceOverlay.ts
+│   ├── BenchmarkSystem.ts
+│   └── types.ts
+├── optimization/
+│   ├── LODManager.ts
+│   ├── CullingSystem.ts
+│   ├── FrustumCulling.ts
+│   ├── OcclusionCulling.ts
+│   ├── DistanceCulling.ts
+│   ├── DrawCallOptimizer.ts
+│   ├── BatchRenderer.ts
+│   ├── InstancingOptimizer.ts
+│   ├── ShaderOptimizer.ts
+│   ├── TextureOptimizer.ts
+│   ├── GeometryOptimizer.ts
+│   ├── PhysicsOptimizer.ts
+│   ├── AudioOptimizer.ts
+│   ├── CrowdOptimizer.ts
+│   ├── ParticleOptimizer.ts
+│   ├── MemoryPool.ts
+│   ├── ObjectPool.ts
+│   ├── ResourceCache.ts
+│   ├── AsyncLoader.ts
+│   ├── LevelOfDetail.ts
+│   └── types.ts
+├── quality/
+│   ├── QualityManager.ts
+│   ├── QualityPreset.ts
+│   ├── GraphicsSettings.ts
+│   ├── ResolutionScaler.ts
+│   ├── DynamicResolution.ts
+│   ├── FrameLimiter.ts
+│   ├── AdaptiveQuality.ts
+│   └── types.ts
+├── loading/
+│   ├── LoadingManager.ts
+│   ├── AssetLoader.ts
+│   ├── Preloader.ts
+│   ├── StreamingSystem.ts
+│   ├── PriorityLoader.ts
+│   ├── LoadingScreen.ts
+│   ├── LoadingProgress.ts
+│   └── types.ts
+├── debug/
+│   ├── DebugUI.ts
+│   ├── DebugCamera.ts
+│   ├── DebugRenderer.ts
+│   ├── DebugPhysics.ts
+│   ├── DebugAudio.ts
+│   ├── DebugCrowd.ts
+│   ├── DebugConsole.ts
+│   ├── DebugOverlay.ts
+│   ├── DebugGraph.ts
+│   └── types.ts
+├── config/
+│   └── performanceConfig.ts
+└── ui/
+    ├── PerformanceHUD.ts
+    ├── QualitySettingsUI.ts
+    └── BenchmarkUI.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی عملکرد (src/config/performanceConfig.ts)
+═══════════════════════════════════════════
+
+const PERFORMANCE_CONFIG = {
+  // اهداف فریم‌ریت
+  FRAME_RATE: {
+    TARGET_FPS: 60,
+    MIN_FPS: 30,
+    MAX_FPS: 120,
+    FRAME_BUDGET_MS: 16.67,
+    PHYSICS_BUDGET_MS: 4.0,
+    RENDER_BUDGET_MS: 8.0,
+    UPDATE_BUDGET_MS: 2.0,
+    AUDIO_BUDGET_MS: 1.0,
+  },
+  
+  // تنظیمات پروفایلینگ
+  PROFILING: {
+    ENABLED: true,
+    SAMPLE_RATE: 60,
+    HISTORY_SIZE: 300,
+    WARNING_THRESHOLD_MS: 20,
+    CRITICAL_THRESHOLD_MS: 33,
+  },
+  
+  // تنظیمات LOD
+  LOD: {
+    HIGH_DETAIL_DISTANCE: 30,
+    MEDIUM_DETAIL_DISTANCE: 80,
+    LOW_DETAIL_DISTANCE: 150,
+    IMPOSTOR_DISTANCE: 300,
+    CULL_DISTANCE: 400,
+    TRANSITION_SPEED: 2.0,
+    UPDATE_INTERVAL: 0.5,
+  },
+  
+  // تنظیمات Culling
+  CULLING: {
+    FRUSTUM_MARGIN: 0.1,
+    OCCLUSION_ENABLED: true,
+    OCCLUSION_QUERY_INTERVAL: 10,
+    DISTANCE_CULL_ENABLED: true,
+    SMALL_OBJECT_CULL_SIZE: 0.5,
+  },
+  
+  // تنظیمات حافظه
+  MEMORY: {
+    MAX_TEXTURE_MEMORY_MB: 512,
+    MAX_GEOMETRY_MEMORY_MB: 256,
+    MAX_AUDIO_MEMORY_MB: 128,
+    POOL_INITIAL_SIZE: 100,
+    POOL_MAX_SIZE: 10000,
+    GC_INTERVAL_MS: 5000,
+  },
+  
+  // تنظیمات کیفیت
+  QUALITY: {
+    PRESETS: ['ultra', 'high', 'medium', 'low', 'minimum'],
+    DEFAULT_PRESET: 'high',
+    AUTO_DETECT: true,
+    DYNAMIC_RESOLUTION: true,
+    MIN_RESOLUTION_SCALE: 0.5,
+    MAX_RESOLUTION_SCALE: 1.0,
+  },
+  
+  // تنظیمات بارگذاری
+  LOADING: {
+    MAX_CONCURRENT_LOADS: 4,
+    PRIORITY_LEVELS: 5,
+    STREAM_DISTANCE: 200,
+    PRELOAD_RADIUS: 100,
+    UNLOAD_DISTANCE: 300,
+  },
+  
+  // تنظیمات جمعیت
+  CROWD: {
+    MAX_VISIBLE: 5000,
+    MAX_ACTIVE_AI: 1000,
+    AI_UPDATE_INTERVAL: 0.1,
+    IMPOSTOR_DISTANCE: 150,
+    CULL_DISTANCE: 300,
+  },
+};
+
+export default PERFORMANCE_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر عملکرد (src/performance/PerformanceManager.ts)
+═══════════════════════════════════════════
+
+کلاس PerformanceManager:
+
+وظیفه: مدیریت کل سیستم بهینه‌سازی و پروفایلینگ.
+
+ساختار:
+- profiler: Profiler
+- gpuMonitor: GPUMonitor
+- memoryMonitor: MemoryMonitor
+- cpuMonitor: CPUMonitor
+- qualityManager: QualityManager
+- lodManager: LODManager
+- cullingSystem: CullingSystem
+- loadingManager: LoadingManager
+- stats: PerformanceStats
+- warnings: PerformanceWarning[]
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - مقداردهی اولیه تمام زیرسیستم‌ها
+  - شناسایی سخت‌افزار
+  - انتخاب پریست کیفیت مناسب
+- update(dt: number): void
+  - به‌روزرسانی پروفایلینگ
+  - بررسی عملکرد
+  - اعمال بهینه‌سازی‌ها
+  - تشخیص مشکلات
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر Overlay عملکرد (در حالت دیباگ)
+- getFPS(): number
+- getFrameTime(): number
+- getMemoryUsage(): number
+- getGPUUsage(): number
+- getCPUUsage(): number
+- getDrawCalls(): number
+- getTriangleCount(): number
+- getQualityPreset(): string
+- setQualityPreset(preset: string): void
+- autoOptimize(): void
+  - بهینه‌سازی خودکار بر اساس سخت‌افزار
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش چهارم: پروفایلر (src/performance/Profiler.ts)
+═══════════════════════════════════════════
+
+کلاس Profiler:
+
+وظیفه: اندازه‌گیری زمان اجرای بخش‌های مختلف.
+
+ساختار:
+- sections: Map<string, ProfileSection>
+- frameHistory: number[]
+- maxHistorySize: number
+- isEnabled: boolean
+
+کلاس ProfileSection:
+- name: string
+- startTime: number
+- endTime: number
+- duration: number
+- calls: number
+- totalDuration: number
+- avgDuration: number
+- maxDuration: number
+- minDuration: number
+- children: ProfileSection[]
+
+متدها:
+- constructor(maxHistorySize: number)
+- beginSection(name: string): void
+  - شروع اندازه‌گیری یک بخش
+- endSection(name: string): void
+  - پایان اندازه‌گیری
+- beginFrame(): void
+  - شروع فریم
+- endFrame(): void
+  - پایان فریم
+- getSection(name: string): ProfileSection | null
+- getFrameTime(): number
+- getFPS(): number
+- getAverageFrameTime(): number
+- getWorstFrameTime(): number
+- getHistory(): number[]
+- reset(): void
+- dispose(): void
+
+بخش‌های قابل پروفایل:
+- update: به‌روزرسانی منطق بازی
+- physics: فیزیک
+- ai: هوش مصنوعی
+- render: رندر
+- shadows: سایه‌ها
+- postprocess: پس‌پردازش
+- audio: صدا
+- ui: رابط کاربری
+- loading: بارگذاری
+
+═══════════════════════════════════════════
+بخش پنجم: پروفایلر فریم (src/performance/FrameProfiler.ts)
+═══════════════════════════════════════════
+
+کلاس FrameProfiler:
+
+وظیفه: پروفایل دقیق هر فریم.
+
+ساختار:
+- frameData: FrameData[]
+- currentIndex: number
+- maxFrames: number
+
+کلاس FrameData:
+- frameNumber: number
+- timestamp: number
+- totalTime: number
+- sections: Map<string, number>
+- drawCalls: number
+- triangles: number
+- memoryUsed: number
+- gpuTime: number
+- cpuTime: number
+
+متدها:
+- constructor(maxFrames: number)
+- beginFrame(): void
+- endFrame(): void
+- addSectionTime(name: string, time: number): void
+- getCurrentFrame(): FrameData
+- getAverageFrameTime(frames: number): number
+- getPercentileFrameTime(percentile: number): number
+- getFrameTimeGraph(): number[]
+- getSectionBreakdown(): Map<string, number>
+- reset(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش ششم: مانیتور GPU (src/performance/GPUMonitor.ts)
+═══════════════════════════════════════════
+
+کلاس GPUMonitor:
+
+وظیفه: پایش مصرف GPU.
+
+ساختار:
+- gpuInfo: GPUInfo
+- frameTimeHistory: number[]
+- drawCallHistory: number[]
+- triangleHistory: number[]
+- textureMemoryUsage: number
+- bufferMemoryUsage: number
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - شناسایی GPU
+  - دریافت محدودیت‌ها
+- update(): void
+  - به‌روزرسانی آمار
+- getGPUInfo(): GPUInfo
+- getFrameTime(): number
+- getDrawCalls(): number
+- getTriangleCount(): number
+- getTextureMemory(): number
+- getBufferMemory(): number
+- getGPUBottleneck(): string | null
+  - شناسایی گلوگاه
+- dispose(): void
+
+کلاس GPUInfo:
+- adapter: GPUAdapterInfo
+- maxTextureSize: number
+- maxTextures: number
+- maxBuffers: number
+- maxDrawCalls: number
+- supportsRayTracing: boolean
+- supportsCompute: boolean
+
+═══════════════════════════════════════════
+بخش هفتم: مانیتور حافظه (src/performance/MemoryMonitor.ts)
+═══════════════════════════════════════════
+
+کلاس MemoryMonitor:
+
+وظیفه: پایش مصرف حافظه.
+
+ساختار:
+- totalMemory: number
+- usedMemory: number
+- memoryHistory: number[]
+- allocations: Map<string, number>
+- leaks: MemoryLeak[]
+
+متدها:
+- constructor()
+- init(): void
+- update(): void
+  - به‌روزرسانی آمار حافظه
+- getTotalMemory(): number
+- getUsedMemory(): number
+- getFreeMemory(): number
+- getMemoryUsagePercent(): number
+- getAllocationBreakdown(): Map<string, number>
+- detectLeaks(): MemoryLeak[]
+  - شناسایی نشت حافظه
+- getMemoryHistory(): number[]
+- dispose(): void
+
+کلاس MemoryLeak:
+- id: string
+- location: string
+- size: number
+- timestamp: number
+- stackTrace: string
+
+═══════════════════════════════════════════
+بخش هشتم: مانیتور CPU (src/performance/CPUMonitor.ts)
+═══════════════════════════════════════════
+
+کلاس CPUMonitor:
+
+وظیفه: پایش مصرف CPU.
+
+ساختار:
+- cpuUsage: number
+- coreCount: number
+- threadUsage: number[]
+- longTasks: LongTask[]
+
+متدها:
+- constructor()
+- init(): void
+- update(): void
+- getCPUUsage(): number
+- getCoreCount(): number
+- getLongTasks(): LongTask[]
+- getAverageTaskTime(): number
+- dispose(): void
+
+کلاس LongTask:
+- timestamp: number
+- duration: number
+- stackTrace: string
+
+═══════════════════════════════════════════
+بخش نهم: آمار عملکرد (src/performance/PerformanceStats.ts)
+═══════════════════════════════════════════
+
+کلاس PerformanceStats:
+
+وظیفه: جمع‌آوری و نمایش آمار عملکرد.
+
+ساختار:
+- fps: number
+- frameTime: number
+- drawCalls: number
+- triangles: number
+- vertices: number
+- textures: number
+- buffers: number
+- memoryUsed: number
+- cpuUsage: number
+- gpuUsage: number
+- activeEntities: number
+- visibleEntities: number
+- activeParticles: number
+- activeLights: number
+- audioChannels: number
+- networkLatency: number
+
+متدها:
+- constructor()
+- update(): void
+- getFPS(): number
+- getFrameTime(): number
+- getDrawCalls(): number
+- getTriangleCount(): number
+- getMemoryUsed(): number
+- getFormattedStats(): string
+- toJSON(): object
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش دهم: هشدار عملکرد (src/performance/PerformanceWarning.ts)
+═══════════════════════════════════════════
+
+کلاس PerformanceWarning:
+
+وظیفه: تشخیص و گزارش مشکلات عملکرد.
+
+ساختار:
+- warnings: Warning[]
+- maxWarnings: number
+- warningThresholds: Map<string, number>
+
+کلاس Warning:
+- id: string
+- type: WarningType
+- message: string
+- severity: 'info' | 'warning' | 'critical'
+- timestamp: number
+- section: string
+- suggestion: string
+
+متدها:
+- constructor()
+- init(): void
+- update(stats: PerformanceStats): void
+  - بررسی آمار
+  - تولید هشدار در صورت نیاز
+- addWarning(type: WarningType, message: string, section: string): void
+- getWarnings(): Warning[]
+- getActiveWarnings(): Warning[]
+- clearWarnings(): void
+- dispose(): void
+
+انواع هشدار:
+
+1. **LOW_FPS**:
+   - فریم‌ریت زیر ۳۰
+   - پیشنهاد: کاهش کیفیت
+
+2. **HIGH_FRAME_TIME**:
+   - زمان فریم بالای ۳۳ میلی‌ثانیه
+   - پیشنهاد: شناسایی بخش کند
+
+3. **MEMORY_PRESSURE**:
+   - مصرف حافظه بالای ۸۰٪
+   - پیشنهاد: آزادسازی منابع
+
+4. **GPU_BOTTLENECK**:
+   - GPU گلوگاه شده
+   - پیشنهاد: کاهش رندر
+
+5. **CPU_BOTTLENECK**:
+   - CPU گلوگاه شده
+   - پیشنهاد: کاهش منطق
+
+6. **TOO_MANY_DRAW_CALLS**:
+   - تعداد فراخوانی رندر بالا
+   - پیشنهاد: استفاده از Instancing
+
+7. **TEXTURE_MEMORY_HIGH**:
+   - مصرف حافظه تکسچر بالا
+   - پیشنهاد: کاهش اندازه تکسچرها
+
+8. **AUDIO_CHANNELS_FULL**:
+   - کانال‌های صوتی پر
+   - پیشنهاد: کاهش صداهای همزمان
+
+═══════════════════════════════════════════
+بخش یازدهم: مدیر کیفیت (src/quality/QualityManager.ts)
+═══════════════════════════════════════════
+
+کلاس QualityManager:
+
+وظیفه: مدیریت تنظیمات کیفیت گرافیکی.
+
+ساختار:
+- currentPreset: QualityPreset
+- settings: GraphicsSettings
+- resolutionScaler: ResolutionScaler
+- dynamicResolution: DynamicResolution
+- adaptiveQuality: AdaptiveQuality
+- frameLimiter: FrameLimiter
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - شناسایی سخت‌افزار
+  - انتخاب پریست مناسب
+- update(dt: number, stats: PerformanceStats): void
+  - به‌روزرسانی کیفیت پویا
+  - تنظیم رزولوشن
+- setPreset(preset: string): void
+  - تنظیم پریست کیفیت
+- getPreset(): string
+- getSettings(): GraphicsSettings
+- setSetting(name: string, value: number): void
+- autoDetect(): QualityPreset
+  - شناسایی خودکار بهترین پریست
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش دوازدهم: پریست‌های کیفیت (src/quality/QualityPreset.ts)
+═══════════════════════════════════════════
+
+کلاس QualityPreset:
+
+وظیفه: تعریف پریست‌های کیفیت.
+
+پریست‌ها:
+
+### **Ultra** (برای سیستم‌های قوی):
+- رزولوشن: ۱۰۰٪
+- سایه‌ها: ۴۰۹۶، نرم
+- ضد‌الیاس: ۸x
+- تکسچرها: ۴۰۹۶
+- LOD: کامل
+- جمعیت: ۱۰,۰۰۰
+- ذرات: ۱۰۰,۰۰۰
+- پس‌پردازش: کامل
+- رزولوشن پویا: غیرفعال
+
+### **High** (برای سیستم‌های خوب):
+- رزولوشن: ۱۰۰٪
+- سایه‌ها: ۲۰۴۸، نرم
+- ضد‌الیاس: ۴x
+- تکسچرها: ۲۰۴۸
+- LOD: کامل
+- جمعیت: ۵,۰۰۰
+- ذرات: ۵۰,۰۰۰
+- پس‌پردازش: کامل
+- رزولوشن پویا: فعال
+
+### **Medium** (برای سیستم‌های متوسط):
+- رزولوشن: ۱۰۰٪
+- سایه‌ها: ۱۰۲۴
+- ضد‌الیاس: ۲x
+- تکسچرها: ۱۰۲۴
+- LOD: ساده
+- جمعیت: ۲,۰۰۰
+- ذرات: ۲۵,۰۰۰
+- پس‌پردازش: محدود
+- رزولوشن پویا: فعال
+
+### **Low** (برای سیستم‌های ضعیف):
+- رزولوشن: ۷۵٪
+- سایه‌ها: ۵۱۲
+- ضد‌الیاس: غیرفعال
+- تکسچرها: ۵۱۲
+- LOD: ساده
+- جمعیت: ۱,۰۰۰
+- ذرات: ۱۰,۰۰۰
+- پس‌پردازش: حداقل
+- رزولوشن پویا: فعال
+
+### **Minimum** (برای سیستم‌های خیلی ضعیف):
+- رزولوشن: ۵۰٪
+- سایه‌ها: غیرفعال
+- ضد‌الیاس: غیرفعال
+- تکسچرها: ۲۵۶
+- LOD: خیلی ساده
+- جمعیت: ۵۰۰
+- ذرات: ۵,۰۰۰
+- پس‌پردازش: غیرفعال
+- رزولوشن پویا: فعال
+
+متدها:
+- constructor()
+- getPreset(name: string): QualitySettings
+- getAllPresets(): Map<string, QualitySettings>
+- getDefault(): string
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سیزدهم: تنظیمات گرافیک (src/quality/GraphicsSettings.ts)
+═══════════════════════════════════════════
+
+کلاس GraphicsSettings:
+
+وظیفه: نگهداری تنظیمات گرافیکی.
+
+ساختار:
+- resolution: number (۰.۵ تا ۱)
+- shadowQuality: number (۰ تا ۴)
+- shadowResolution: number
+- antiAliasing: number (۰، ۲، ۴، ۸)
+- textureQuality: number (۰ تا ۴)
+- lodBias: number
+- crowdDensity: number (۰ تا ۱)
+- particleDensity: number (۰ تا ۱)
+- postProcessing: boolean
+- bloom: boolean
+- depthOfField: boolean
+- motionBlur: boolean
+- filmGrain: boolean
+- vignette: boolean
+- vsync: boolean
+- frameLimit: number
+
+متدها:
+- constructor()
+- applyPreset(preset: QualitySettings): void
+- getSetting(name: string): number | boolean
+- setSetting(name: string, value: number | boolean): void
+- getFormattedSettings(): string
+- save(): void
+- load(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش چهاردهم: رزولوشن پویا (src/quality/DynamicResolution.ts)
+═══════════════════════════════════════════
+
+کلاس DynamicResolution:
+
+وظیفه: تنظیم خودکار رزولوشن بر اساس عملکرد.
+
+ساختار:
+- currentScale: number
+- targetScale: number
+- minScale: number
+- maxScale: number
+- isEnabled: boolean
+- history: number[]
+
+متدها:
+- constructor(minScale: number, maxScale: number)
+- init(): void
+- update(dt: number, frameTime: number): void
+  - اگر فریم‌ریت پایین است: کاهش رزولوشن
+  - اگر فریم‌ریت خوب است: افزایش رزولوشن
+  - انتقال نرم
+- getScale(): number
+- setEnabled(enabled: boolean): void
+- isEnabled(): boolean
+- getHistory(): number[]
+- dispose(): void
+
+الگوریتم:
+
+اگر frameTime > 20ms:
+targetScale -= 0.05
+اگر frameTime < 14ms:
+targetScale += 0.02
+currentScale = lerp(currentScale, targetScale, 0.1)
+currentScale = clamp(currentScale, minScale, maxScale)
+
+
+═══════════════════════════════════════════
+بخش پانزدهم: محدودکننده فریم (src/quality/FrameLimiter.ts)
+═══════════════════════════════════════════
+
+کلاس FrameLimiter:
+
+وظیفه: محدود کردن فریم‌ریت.
+
+ساختار:
+- targetFPS: number
+- isEnabled: boolean
+- frameInterval: number
+- lastFrameTime: number
+
+متدها:
+- constructor(targetFPS: number)
+- init(): void
+- update(timestamp: number): boolean
+  - آیا باید فریم رندر شود؟
+- setTargetFPS(fps: number): void
+- getTargetFPS(): number
+- setEnabled(enabled: boolean): void
+- isEnabled(): boolean
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش شانزدهم: کیفیت تطبیقی (src/quality/AdaptiveQuality.ts)
+═══════════════════════════════════════════
+
+کلاس AdaptiveQuality:
+
+وظیفه: تنظیم خودکار کیفیت بر اساس عملکرد.
+
+ساختار:
+- currentLevel: number
+- targetLevel: number
+- isEnabled: boolean
+- history: PerformanceSample[]
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number, stats: PerformanceStats): void
+  - تحلیل عملکرد
+  - تنظیم کیفیت
+- getQualityLevel(): number
+- setEnabled(enabled: boolean): void
+- getHistory(): PerformanceSample[]
+- dispose(): void
+
+الگوریتم:
+
+میانگین فریم‌ریت ۶۰ فریم اخیر را محاسبه کن
+اگر میانگین < 30:
+کیفیت را یک سطح کاهش بده
+اگر میانگین > 55:
+کیفیت را یک سطح افزایش بده
+
+
+═══════════════════════════════════════════
+بخش هفدهم: مدیر LOD (src/optimization/LODManager.ts)
+═══════════════════════════════════════════
+
+کلاس LODManager:
+
+وظیفه: مدیریت سطح جزئیات اشیاء.
+
+ساختار:
+- lodLevels: Map<string, LODLevel[]>
+- updateInterval: number
+- lastUpdateTime: number
+- activeLODs: Map<string, number>
+
+متدها:
+- constructor()
+- init(): void
+- update(cameraPosition: Vec3): void
+  - محاسبه فاصله هر شیء از دوربین
+  - انتخاب سطح LOD مناسب
+  - فقط هر ۰.۵ ثانیه به‌روزرسانی شود
+- getLODLevel(entityId: string): number
+- setLODBias(bias: number): void
+- getLODStats(): Map<number, number>
+  - تعداد اشیاء در هر سطح
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش هجدهم: سیستم Culling (src/optimization/CullingSystem.ts)
+═══════════════════════════════════════════
+
+کلاس CullingSystem:
+
+وظیفه: حذف اشیاء غیرقابل مشاهده.
+
+ساختار:
+- frustumCulling: FrustumCulling
+- occlusionCulling: OcclusionCulling
+- distanceCulling: DistanceCulling
+- isEnabled: boolean
+
+متدها:
+- constructor()
+- init(): void
+- update(camera: Camera, entities: Entity[]): Entity[]
+  - حذف اشیاء خارج از دید
+  - حذف اشیاء پنهان
+  - حذف اشیاء دور
+  - برگرداندن اشیاء قابل مشاهده
+- setEnabled(enabled: boolean): void
+- getCullingStats(): CullingStats
+- dispose(): void
+
+کلاس CullingStats:
+- totalEntities: number
+- visibleEntities: number
+- frustumCulled: number
+- occlusionCulled: number
+- distanceCulled: number
+
+═══════════════════════════════════════════
+بخش نوزدهم: بهینه‌ساز رندر (src/optimization/DrawCallOptimizer.ts)
+═══════════════════════════════════════════
+
+کلاس DrawCallOptimizer:
+
+وظیفه: کاهش تعداد فراخوانی‌های رندر.
+
+ساختار:
+- batches: Map<string, RenderBatch>
+- instancedObjects: Map<string, InstancedGroup>
+- materialSort: boolean
+
+متدها:
+- constructor()
+- init(): void
+- optimize(renderList: RenderItem[]): RenderBatch[]
+  - مرتب‌سازی بر اساس متریال
+  - ادغام اشیاء مشابه
+  - ساخت دسته‌های رندر
+- getBatchCount(): number
+- getDrawCallReduction(): number
+- dispose(): void
+
+تکنیک‌ها:
+1. **مرتب‌سازی بر اساس متریال**: کاهش تغییر وضعیت
+2. **ادغام هندسه**: ترکیب اشیاء کوچک
+3. **Instancing**: رندر چند نمونه با یک فراخوانی
+4. **فرستادن به یکدیگر**: اشیاء با متریال مشابه
+
+═══════════════════════════════════════════
+بخش بیستم: استخر حافظه (src/optimization/MemoryPool.ts)
+═══════════════════════════════════════════
+
+کلاس MemoryPool:
+
+وظیفه: مدیریت حافظه با استخر.
+
+ساختار:
+- pool: ArrayBuffer[]
+- freeList: number[]
+- blockSize: number
+- poolSize: number
+- usedCount: number
+
+متدها:
+- constructor(blockSize: number, poolSize: number)
+- init(): void
+  - تخصیص اولیه استخر
+- allocate(): ArrayBuffer | null
+  - تخصیص یک بلوک
+  - اگر استخر پر بود: تخصیص جدید
+- free(block: ArrayBuffer): void
+  - آزادسازی بلوک
+  - برگشت به استخر
+- getUsedCount(): number
+- getFreeCount(): number
+- getUsagePercent(): number
+- resize(newSize: number): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: استخر شیء (src/optimization/ObjectPool.ts)
+═══════════════════════════════════════════
+
+کلاس ObjectPool<T>:
+
+وظیفه: مدیریت اشیاء قابل استفاده مجدد.
+
+ساختار:
+- pool: T[]
+- factory: () => T
+- reset: (obj: T) => void
+- maxSize: number
+- activeCount: number
+
+متدها:
+- constructor(factory: () => T, reset: (obj: T) => void, initialSize: number)
+- init(): void
+- acquire(): T
+  - دریافت یک شیء از استخر
+  - اگر استخر خالی بود: ساخت جدید
+- release(obj: T): void
+  - آزادسازی شیء
+  - برگشت به استخر
+  - ریست کردن شیء
+- getActiveCount(): number
+- getPoolSize(): number
+- resize(newSize: number): void
+- dispose(): void
+
+استفاده‌ها:
+- ذرات باران
+- ذرات برف
+- پاشش‌ها
+- اشیاء جمعیت
+- صداها
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: کش منابع (src/optimization/ResourceCache.ts)
+═══════════════════════════════════════════
+
+کلاس ResourceCache:
+
+وظیفه: کش کردن منابع برای بارگذاری سریع‌تر.
+
+ساختار:
+- cache: Map<string, CachedResource>
+- maxMemory: number
+- usedMemory: number
+- accessOrder: string[]
+
+کلاس CachedResource:
+- id: string
+- data: any
+- size: number
+- lastAccess: number
+- refCount: number
+
+متدها:
+- constructor(maxMemory: number)
+- init(): void
+- get(id: string): any | null
+  - دریافت از کش
+  - به‌روزرسانی زمان دسترسی
+- set(id: string, data: any, size: number): void
+  - اضافه کردن به کش
+  - اگر حافظه پر شد: حذف قدیمی‌ترین
+- has(id: string): boolean
+- remove(id: string): void
+- clear(): void
+- getUsedMemory(): number
+- getCacheSize(): number
+- dispose(): void
+
+الگوریتم حذف:
+- LRU (Least Recently Used)
+- حذف منابعی که کمترین دسترسی را داشته‌اند
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: بارگذار ناهمزمان (src/optimization/AsyncLoader.ts)
+═══════════════════════════════════════════
+
+کلاس AsyncLoader:
+
+وظیفه: بارگذاری منابع در پس‌زمینه.
+
+ساختار:
+- queue: LoadRequest[]
+- activeLoads: number
+- maxConcurrent: number
+- priorityLevels: number
+
+متدها:
+- constructor(maxConcurrent: number)
+- init(): void
+- load(url: string, priority: number): Promise<any>
+  - اضافه کردن به صف
+  - بارگذاری با اولویت
+- update(): void
+  - پردازش صف
+  - شروع بارگذاری‌های جدید
+- getProgress(): number
+- getActiveLoads(): number
+- getQueueSize(): number
+- cancel(url: string): void
+- dispose(): void
+
+الگوریتم:
+1. صف را بر اساس اولویت مرتب کن
+2. حداکثر ۴ بارگذاری همزمان
+3. منابع ضروری اول بارگذاری شوند
+4. منابع غیرضروری در پس‌زمینه
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: سیستم استریم (src/loading/StreamingSystem.ts)
+═══════════════════════════════════════════
+
+کلاس StreamingSystem:
+
+وظیفه: بارگذاری و حذف تدریجی محتوا.
+
+ساختار:
+- loadedChunks: Map<string, Chunk>
+- pendingChunks: Map<string, LoadRequest>
+- unloadQueue: string[]
+- streamDistance: number
+- preloadRadius: number
+- unloadDistance: number
+
+متدها:
+- constructor()
+- init(): void
+- update(playerPosition: Vec3): void
+  - بارگذاری مناطق نزدیک
+  - حذف مناطق دور
+  - پیش‌بارگذاری مناطق بعدی
+- getLoadedChunks(): Chunk[]
+- getLoadingProgress(): number
+- isChunkLoaded(chunkId: string): boolean
+- dispose(): void
+
+الگوریتم:
+1. موقعیت بازیکن را بگیر
+2. مناطق در شعاع پیش‌بارگذاری را شناسایی کن
+3. مناطق بارگذاری‌نشده را بارگذاری کن
+4. مناطق دورتر از فاصله حذف را حذف کن
+5. حافظه آزادشده را بازیابی کن
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: بهینه‌ساز جمعیت (src/optimization/CrowdOptimizer.ts)
+═══════════════════════════════════════════
+
+کلاس CrowdOptimizer:
+
+وظیفه: بهینه‌سازی رندر و منطق جمعیت.
+
+ساختار:
+- maxVisible: number
+- maxActiveAI: number
+- aiUpdateInterval: number
+- impostorDistance: number
+- cullDistance: number
+
+متدها:
+- constructor()
+- init(): void
+- update(cameraPosition: Vec3, entities: CrowdEntity[]): CrowdEntity[]
+  - حذف اشیاء دور
+  - انتخاب اشیاء قابل مشاهده
+  - انتخاب اشیاء با AI فعال
+- optimizeAI(entities: CrowdEntity[], dt: number): void
+  - فقط ۱۰٪ AI در هر فریم به‌روز شوند
+- optimizeRendering(entities: CrowdEntity[]): RenderGroup[]
+  - گروه‌بندی برای Instancing
+- getOptimizationStats(): OptimizationStats
+- dispose(): void
+
+تکنیک‌ها:
+1. **AI Throttling**: به‌روزرسانی AI با نرخ کمتر
+2. **Distance-based AI**: AI نزدیک‌تر اولویت دارد
+3. **Impostor Rendering**: افراد دور به صورت بیلبورد
+4. **Batch Rendering**: رندر گروهی
+5. **Animation LOD**: انیمیشن ساده‌تر برای دورها
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: بهینه‌ساز فیزیک (src/optimization/PhysicsOptimizer.ts)
+═══════════════════════════════════════════
+
+کلاس PhysicsOptimizer:
+
+وظیفه: بهینه‌سازی محاسبات فیزیک.
+
+ساختار:
+- fixedTimestep: number
+- maxSubSteps: number
+- sleepThreshold: number
+- activeBodies: number
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number): number
+  - محاسبه تعداد گام‌های فیزیک
+  - مدیریت خواب اشیاء
+- setSleepThreshold(threshold: number): void
+- getActiveBodies(): number
+- getSleepingBodies(): number
+- dispose(): void
+
+تکنیک‌ها:
+1. **Fixed Timestep**: فیزیک با نرخ ثابت
+2. **Sleeping Bodies**: اشیاء بی‌حرکت خوابیده
+3. **Broad Phase**: شناسایی سریع برخوردها
+4. **Sub-stepping**: گام‌های فرعی برای دقت
+
+═══════════════════════════════════════════
+بخش بیست‌وهفتم: بهینه‌ساز صدا (src/optimization/AudioOptimizer.ts)
+═══════════════════════════════════════════
+
+کلاس AudioOptimizer:
+
+وظیفه: بهینه‌سازی صدا.
+
+ساختار:
+- maxChannels: number
+- activeChannels: number
+- priorityLevels: number
+- distanceAttenuation: boolean
+
+متدها:
+- constructor(maxChannels: number)
+- init(): void
+- update(cameraPosition: Vec3): void
+  - حذف صداهای دور
+  - اولویت‌بندی صداها
+- playSound(sound: AudioBuffer, priority: number, position: Vec3): number
+  - پخش صدا با اولویت
+  - اگر کانال پر بود: حذف کم‌اولویت‌ترین
+- stopSound(channelId: number): void
+- getActiveChannels(): number
+- dispose(): void
+
+تکنیک‌ها:
+1. **Distance Culling**: صداهای دور پخش نشوند
+2. **Priority System**: صداهای مهم‌تر اول
+3. **Voice Stealing**: حذف صداهای کم‌اولویت
+4. **Pooling**: استفاده مجدد از کانال‌ها
+
+═══════════════════════════════════════════
+بخش بیست‌وهشتم: بهینه‌ساز ذرات (src/optimization/ParticleOptimizer.ts)
+═══════════════════════════════════════════
+
+کلاس ParticleOptimizer:
+
+وظیفه: بهینه‌سازی سیستم ذرات.
+
+ساختار:
+- maxParticles: number
+- activeParticles: number
+- particlePool: ObjectPool
+- lodEnabled: boolean
+
+متدها:
+- constructor(maxParticles: number)
+- init(): void
+- update(cameraPosition: Vec3): void
+  - حذف ذرات دور
+  - کاهش تعداد در فاصله
+- spawnParticle(): Particle | null
+- killParticle(particle: Particle): void
+- getActiveCount(): number
+- dispose(): void
+
+تکنیک‌ها:
+1. **Object Pooling**: استفاده مجدد از ذرات
+2. **Distance Culling**: ذرات دور حذف شوند
+3. **LOD**: ذرات دور ساده‌تر
+4. **Batch Rendering**: رندر گروهی
+
+═══════════════════════════════════════════
+بخش بیست‌ونهم: رابط کاربری عملکرد (src/ui/PerformanceHUD.ts)
+═══════════════════════════════════════════
+
+کلاس PerformanceHUD:
+
+وظیفه: نمایش آمار عملکرد در حین بازی.
+
+طراحی:
+- گوشه بالا-چپ (فقط در حالت دیباگ)
+- نیمه‌شفاف
+- فونت مونواسپیس
+- رنگ‌بندی بر اساس وضعیت:
+  - سبز: خوب
+  - زرد: متوسط
+  - قرمز: بد
+
+نمایش:
+
+FPS: 60 (16.7ms)
+Draw Calls: 150
+Triangles: 500K
+Memory: 256MB / 512MB
+CPU: 45%
+GPU: 60%
+Entities: 1000 / 5000
+Particles: 5000 / 50000
+
+
+متدها:
+- constructor(stats: PerformanceStats)
+- init(): void
+- update(): void
+- show(): void
+- hide(): void
+- setVisible(visible: boolean): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌ام: رابط کاربری تنظیمات کیفیت (src/ui/QualitySettingsUI.ts)
+═══════════════════════════════════════════
+
+کلاس QualitySettingsUI:
+
+وظیفه: نمایش تنظیمات کیفیت.
+
+طراحی:
+- صفحه تمام‌صفحه
+- تب‌ها:
+  - گرافیک
+  - عملکرد
+  - صدا
+  - پیشرفته
+- اسلایدرها برای تنظیمات
+- پیش‌نمایش تغییرات
+- دکمه اعمال
+- دکمه بازنشانی
+
+تنظیمات:
+- پریست کیفیت: Ultra/High/Medium/Low/Minimum
+- رزولوشن: ۵۰٪ تا ۱۰۰٪
+- سایه‌ها: غیرفعال/کم/متوسط/زیاد
+- ضد‌الیاس: غیرفعال/2x/4x/8x
+- تکسچرها: کم/متوسط/زیاد
+- جمعیت: کم/متوسط/زیاد
+- ذرات: کم/متوسط/زیاد
+- پس‌پردازش: روشن/خاموش
+- رزولوشن پویا: روشن/خاموش
+- VSync: روشن/خاموش
+- محدودیت فریم: ۳۰/۶۰/۱۲۰/نامحدود
+
+متدها:
+- constructor(qualityManager: QualityManager)
+- show(): void
+- hide(): void
+- apply(): void
+- reset(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌ویکم: رابط کاربری بنچمارک (src/ui/BenchmarkUI.ts)
+═══════════════════════════════════════════
+
+کلاس BenchmarkUI:
+
+وظیفه: اجرای بنچمارک و نمایش نتایج.
+
+طراحی:
+- صفحه تمام‌صفحه
+- دکمه شروع بنچمارک
+- نمایش پیشرفت
+- نتایج:
+  - میانگین فریم‌ریت
+  - حداقل فریم‌ریت
+  - حداکثر فریم‌ریت
+  - زمان فریم
+  - مصرف حافظه
+  - مصرف GPU
+- مقایسه با پریست‌های مختلف
+- پیشنهاد بهترین پریست
+
+متدها:
+- constructor(benchmarkSystem: BenchmarkSystem)
+- show(): void
+- hide(): void
+- startBenchmark(): Promise<BenchmarkResult>
+- displayResults(result: BenchmarkResult): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌ودوم: کنسول دیباگ (src/debug/DebugConsole.ts)
+═══════════════════════════════════════════
+
+کلاس DebugConsole:
+
+وظیفه: کنسول دیباگ درون بازی.
+
+طراحی:
+- باز شدن با کلید `
+- نیمه‌شفاف
+- فونت مونواسپیس
+- تاریخچه دستورات
+- تکمیل خودکار
+
+دستورات:
+
+fps - نمایش فریم‌ریت
+memory - نمایش مصرف حافظه
+drawcalls - نمایش فراخوانی‌های رندر
+triangles - نمایش تعداد مثلث‌ها
+quality [preset] - تغییر کیفیت
+lod [bias] - تغییر LOD
+culling [on/off] - تغییر Culling
+crowd [count] - تغییر تعداد جمعیت
+particles [count] - تغییر تعداد ذرات
+profile [section] - پروفایل یک بخش
+benchmark - اجرای بنچمارک
+stats [on/off] - نمایش آمار
+warn [on/off] - نمایش هشدارها
+clear - پاک کردن کنسول
+help - نمایش کمک
+
+
+متدها:
+- constructor()
+- init(): void
+- toggle(): void
+- execute(command: string): string
+- log(message: string): void
+- warn(message: string): void
+- error(message: string): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌وسوم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن performanceManager: PerformanceManager
+   - در init(): مقداردهی اولیه
+   - در update(): performanceManager.update()
+   - در render(): اعمال بهینه‌سازی‌ها
+
+2. در src/main.ts:
+   - ساخت PerformanceManager
+   - اضافه کردن کنترل‌های جدید:
+     - `: باز/بستن کنسول دیباگ
+     - F1: نمایش/پنهان کردن آمار عملکرد
+     - F2: تغییر پریست کیفیت
+     - F3: اجرای بنچمارک
+     - F4: بهینه‌سازی خودکار
+
+3. در src/renderer/WebGPURenderer.ts:
+   - اضافه کردن DrawCallOptimizer
+   - اضافه کردن CullingSystem
+   - بهینه‌سازی رندر
+
+4. در src/physics/ClothSimulation.ts:
+   - اضافه کردن PhysicsOptimizer
+   - بهینه‌سازی فیزیک
+
+5. در src/crowd/CrowdManager.ts:
+   - اضافه کردن CrowdOptimizer
+   - بهینه‌سازی جمعیت
+
+6. در src/audio/AudioManager.ts:
+   - اضافه کردن AudioOptimizer
+   - بهینه‌سازی صدا
+
+7. در src/world/WorldManager.ts:
+   - اضافه کردن LODManager
+   - اضافه کردن StreamingSystem
+
+═══════════════════════════════════════════
+بخش سی‌وچهارم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. پروفایلینگ فقط در حالت دیباگ فعال باشد
+2. بهینه‌سازی‌ها خودکار اعمال شوند
+3. بدون کاهش محسوس کیفیت
+4. پشتیبانی از تمام مرورگرها
+5. بدون "any" و "@ts-ignore"
+6. تایپ‌های کامل TypeScript
+7. هر فایل حداکثر ۵۰۰ خط
+8. کامنت‌ها به فارسی
+9. عملکرد: سربار پروفایلینگ کمتر از ۱ میلی‌ثانیه
+10. مدیریت حافظه: بدون نشت
+
+═══════════════════════════════════════════
+بخش سی‌وپنجم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. بازی با بهترین کیفیت برای سیستم من شروع شود
+2. فریم‌ریت پایدار ۶۰ فریم باشد
+3. با F1: آمار عملکرد نمایش داده شود:
+   - فریم‌ریت
+   - زمان فریم
+   - فراخوانی‌های رندر
+   - مصرف حافظه
+4. با `: کنسول دیباگ باز شود:
+   - دستورات کار کنند
+   - آمار دقیق باشد
+5. با F2: پریست کیفیت تغییر کند:
+   - تغییر فوری
+   - بدون کرش
+6. با F3: بنچمارک اجرا شود:
+   - نتایج دقیق
+   - پیشنهاد پریست
+7. اگر فریم‌ریت افت کند:
+   - هشدار نمایش داده شود
+   - بهینه‌سازی خودکار اعمال شود
+8. همه چیز روان و بدون لگ
+9. هیچ خطای کنسولی نباشد
+10. مصرف حافظه پایدار باشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

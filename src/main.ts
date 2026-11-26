@@ -1,11 +1,19 @@
 import './styles/character.css';
+import './styles/cinematic.css';
 import './styles/crowd.css';
 import './styles/dialogue.css';
+import './styles/help.css';
 import './styles/mission.css';
+import './styles/night.css';
+import './styles/performance.css';
+import './styles/settings.css';
 import type { CharacterInputData, CharacterRenderBatch } from '@/character/types';
-import { NIGHT_LIGHTING, WIND_PRESETS } from '@/config/constants';
+import { NIGHT_LIGHTING } from '@/config/constants';
+import { saveSettings } from '@/config/settings';
+import { getStageEnvironment } from '@/config/stageEnvironment';
 import { GameState, type RenderSceneData, type Scene } from '@/config/types';
 import { Engine } from '@/core/Engine';
+import { closePerformanceModals, handlePerformanceHotkeys, isAnyPerformanceModalOpen } from '@/core/PerformanceBridge';
 import { Flag } from '@/entities/Flag';
 import { FlagPole } from '@/entities/FlagPole';
 import { Ground } from '@/entities/Ground';
@@ -50,10 +58,13 @@ class MainNightScene implements Scene {
     await this.flag.loadFlagImageTexture();
 
     this.engine.ui.loadingScreen.setProgress(86, 'شبیه‌سازی آیرودینامیک باد و نورپردازی خیابان‌ها...');
-    this.flag.cloth.setWindDirection(new Vec3(1, 0, 0.3));
-    this.flag.cloth.setWindStrength(this.engine.settings.windStrength);
-    this.flag.cloth.wind.frequency = this.engine.settings.windFrequency;
-    this.flag.cloth.wind.amplitude = this.engine.settings.windAmplitude;
+    const initialEnv = getStageEnvironment(1);
+    const [wx, wy, wz] = initialEnv.windDirection;
+    this.flag.cloth.setWindDirection(new Vec3(wx, wy, wz));
+    this.flag.cloth.setWindStrength(initialEnv.windStrength);
+    this.flag.cloth.wind.frequency = initialEnv.windFrequency;
+    this.flag.cloth.wind.amplitude = initialEnv.windAmplitude;
+    this.flag.cloth.iterationCount = this.engine.settings.clothIterations;
     this.flag.cloth.warmup(140);
 
     const world = this.engine.getWorldManager();
@@ -92,17 +103,20 @@ class MainNightScene implements Scene {
       world.setActiveEpisodeRegions(ep.unlockedRegions);
       this.engine.ui.updateEpisodeBadge(ep.number, ep.title);
       this.engine.ui.hud.setNightTitle(`اپیزود ${ep.number} · ${ep.title}`);
+      this.applyStageEnvironment(ep.number, false);
     });
     this.engine.ui.bindNarrativeButtons(
       () => {
         if (!dialogueMgr.isDialogueActive()) {
           dialogueMgr.relationshipTracker.hide();
-          dialogueMgr.journal.toggle();
+          dialogueMgr.journal.hide();
+          this.engine.nightManager?.toggleJournal();
         }
       },
       () => {
         if (!dialogueMgr.isDialogueActive()) {
           dialogueMgr.journal.hide();
+          this.engine.nightManager?.closeAllModals();
           dialogueMgr.relationshipTracker.toggle();
         }
       },
@@ -120,10 +134,10 @@ class MainNightScene implements Scene {
     initialChar.setPosition(new Vec3(0, 0, 5.2));
     this.engine.camera.setShowcaseView(initialChar.position);
 
-    // شروع با آب‌وهوای صاف و اتصال رویداد تغییر آب‌وهوا به EventBus
+    // اتصال رویداد تغییر آب‌وهوا به EventBus و اعمال پروفایل محیطی مرحله ۱
     const weatherMgr = this.engine.getWeatherManager();
-    weatherMgr.setWeather('CLEAR', true);
     weatherMgr.setOnWeatherChanged((st) => {
+      this.engine.nightManager?.recordWeather(st.type);
       this.engine.eventBus.emit('weather:changed', {
         type: st.type,
         temperature: st.temperature,
@@ -131,14 +145,40 @@ class MainNightScene implements Scene {
       });
     });
 
-    this.engine.audioManager.setWindDirection(this.flag.cloth.windDirection);
+    this.applyStageEnvironment(1, true);
     this.engine.setAudioPhysicsInputs(this.flag.cloth.windStrength, this.flag.cloth.getFlagVelocity());
-
     this.engine.ui.hud.setNightTitle(`${this.engine.settings.nightTitle} · میدان مرکزی`);
-    this.engine.ui.updateWindDisplay(this.flag.cloth.windStrength);
     this.engine.ui.updateCityStats(world.getBuildingCount(), world.lodManager.getVisibleCount());
     this.engine.ui.updateCameraMode(this.engine.camera.mode);
     this.engine.ui.loadingScreen.setProgress(98, 'آماده‌سازی منوی انتخاب شخصیت...');
+  }
+
+  /**
+   * اعمال خودکار تمام فاکتورهای محیطی مرحله (آب‌وهوا، سرعت و جهت باد، جمعیت هدف، حال‌وهوای موسیقی و خط موشک آسمان)
+   */
+  private applyStageEnvironment(episodeNumber: number, immediate: boolean): void {
+    const env = getStageEnvironment(episodeNumber);
+    const windDir = new Vec3(env.windDirection[0], env.windDirection[1], env.windDirection[2]).normalize();
+
+    this.engine.settings.nightNumber = env.episodeNumber;
+    this.engine.settings.nightTitle = env.title;
+    this.engine.settings.windStrength = env.windStrength;
+    this.engine.settings.windFrequency = env.windFrequency;
+    this.engine.settings.windAmplitude = env.windAmplitude;
+    this.engine.settings.enableRocketStreak = env.enableRocketStreak;
+
+    this.flag.cloth.setWindDirection(windDir);
+    this.flag.setWindStrength(env.windStrength);
+    this.flag.cloth.wind.frequency = env.windFrequency;
+    this.flag.cloth.wind.amplitude = env.windAmplitude;
+
+    this.engine.getWeatherManager().setStageEnvironment(env.weather, windDir, env.windStrength, immediate);
+    this.engine.audioManager.setWindDirection(windDir);
+    this.engine.audioManager.setMood(env.mood);
+    this.engine.getCrowdManager().setStageCrowdTarget(env.targetCrowdSize, env.initialMorale);
+    this.engine.ui.updateWindDisplay(env.windStrength);
+    this.engine.ui.settingsMenu.setStageEnvironment(env);
+    this.engine.eventBus.emit('wind:changed', { strength: env.windStrength, direction: windDir });
   }
 
   /** به‌روزرسانی ورودی حرکت/کاراکتر/دوربین/باد/صدا، فیزیک پرچم و جهان شهری در گام ثابت ۱۲۰ هرتز */
@@ -180,55 +220,67 @@ class MainNightScene implements Scene {
     const world = this.engine.getWorldManager();
     const charMgr = this.engine.getCharacterManager();
     const dialogueMgr = this.engine.getDialogueManager();
+    const cinematicMgr = this.engine.getCinematicManager();
     const isPlaying = this.engine.getState() === GameState.PLAYING;
+
+    const lockedInput = (): CharacterInputData => ({
+      forward: 0, right: 0, run: false, sprint: false, jumpPressed: false,
+      interactPressed: false, flagTogglePressed: false, cameraYaw: camera.getHeadingRadians(),
+      windDirection: this.flag.cloth.windDirection, windStrength: this.flag.cloth.windStrength,
+      canMove: false, collisionCheck: (pos: Vec3, radius: number) => world.checkCollision(pos, radius),
+    });
+
+    // حالت فعال بودن کات‌سین سینمایی: Space رد کردن، Esc توقف موقت/ادامه، تعلیق کامل گیم‌پلی
+    if (cinematicMgr.isCutscenePlaying()) {
+      if (input.isKeyPressed('space')) cinematicMgr.skipCutscene();
+      if (input.isKeyPressed('escape')) cinematicMgr.togglePauseCutscene();
+      input.update();
+      return lockedInput();
+    }
 
     // حالت فعال بودن دیالوگ: Space ادامه، ۱ تا ۴ انتخاب سریع، Esc رد کردن با تأیید
     if (isPlaying && dialogueMgr.isDialogueActive()) {
-      if (input.isKeyPressed('space')) {
-        dialogueMgr.continueDialogue();
-      }
+      if (input.isKeyPressed('space')) dialogueMgr.continueDialogue();
       for (let choiceIdx = 1; choiceIdx <= 4; choiceIdx++) {
-        if (input.isKeyPressed(String(choiceIdx))) {
-          dialogueMgr.selectChoice(choiceIdx - 1);
-        }
+        if (input.isKeyPressed(String(choiceIdx))) dialogueMgr.selectChoice(choiceIdx - 1);
       }
-      if (input.isKeyPressed('escape')) {
-        dialogueMgr.requestSkipConfirm();
-      }
+      if (input.isKeyPressed('escape')) dialogueMgr.requestSkipConfirm();
       input.update();
-      return {
-        forward: 0,
-        right: 0,
-        run: false,
-        sprint: false,
-        jumpPressed: false,
-        interactPressed: false,
-        flagTogglePressed: false,
-        cameraYaw: camera.getHeadingRadians(),
-        windDirection: this.flag.cloth.windDirection,
-        windStrength: this.flag.cloth.windStrength,
-        canMove: false,
-        collisionCheck: (pos: Vec3, radius: number) => world.checkCollision(pos, radius),
-      };
+      return lockedInput();
     }
 
-    // کلیدهای پنجره‌های روایت و مأموریت: M مأموریت‌ها، L ژورنال مأموریت، K نقشه، Tab ردیاب، J/R خاطرات/روابط، Esc بستن
+    // کلیدهای پنجره‌های فاز ۱۰ (N، Tab+N، J، M)، مأموریت‌ها (L/K)، تنظیمات (O) و تالار سینمایی (F10)
     const missionMgr = this.engine.getMissionManager();
+    const nightMgr = this.engine.nightManager;
     if (isPlaying) {
-      if (input.isKeyPressed('m')) missionMgr.ui?.toggleMissionList();
-      if (input.isKeyPressed('l')) missionMgr.ui?.toggleMissionLog();
+      handlePerformanceHotkeys(input, this.engine);
+      if (input.isKeyPressed('h')) this.engine.ui.helpGuideMenu.toggle();
+      if (input.isKeyPressed('o')) this.engine.ui.settingsMenu.toggle(this.engine.settings);
+      if (input.isKeyDown('tab') && input.isKeyPressed('n')) nightMgr?.showNightSummaryPreview();
+      else if (input.isKeyPressed('n')) nightMgr?.toggleCalendar();
+      else if (input.isKeyPressed('tab')) missionMgr.ui?.toggleObjectiveTracker();
+      if (input.isKeyPressed('m')) nightMgr?.toggleCityMap();
+      if (input.isKeyPressed('l')) missionMgr.ui?.toggleMissionList();
       if (input.isKeyPressed('k')) missionMgr.ui?.toggleMissionMap();
-      if (input.isKeyPressed('tab')) missionMgr.ui?.toggleObjectiveTracker();
-      if (input.isKeyPressed('j')) { dialogueMgr.relationshipTracker.hide(); dialogueMgr.journal.toggle(); }
-      if (input.isKeyPressed('r')) { dialogueMgr.journal.hide(); dialogueMgr.relationshipTracker.toggle(); }
+      if (input.isKeyPressed('f10')) cinematicMgr.editor.toggle();
+      if (input.isKeyPressed('j')) {
+        dialogueMgr.relationshipTracker.hide(); dialogueMgr.journal.hide(); nightMgr?.toggleJournal();
+      }
+      if (input.isKeyPressed('r')) {
+        nightMgr?.closeAllModals(); dialogueMgr.journal.hide(); dialogueMgr.relationshipTracker.toggle();
+      }
       if (input.isKeyPressed('escape')) {
-        dialogueMgr.journal.hide();
-        dialogueMgr.relationshipTracker.hide();
-        missionMgr.ui?.closeAllModals();
+        this.engine.ui.helpGuideMenu.hide(); this.engine.ui.settingsMenu.hide(); dialogueMgr.journal.hide();
+        dialogueMgr.relationshipTracker.hide(); missionMgr.ui?.closeAllModals(); nightMgr?.closeAllModals();
+        cinematicMgr.editor.hide(); closePerformanceModals(this.engine.performanceSuite);
       }
     }
 
-    const overlayBlocksMove = dialogueMgr.isOverlayOpen() || Boolean(missionMgr.ui?.isAnyModalOpen());
+    const overlayBlocksMove =
+      this.engine.ui.helpGuideMenu.isVisible() || this.engine.ui.settingsMenu.isVisible() ||
+      dialogueMgr.isOverlayOpen() || Boolean(missionMgr.ui?.isAnyModalOpen()) ||
+      Boolean(nightMgr?.isAnyModalOpen()) || cinematicMgr.editor.isVisible() ||
+      isAnyPerformanceModalOpen(this.engine.performanceSuite);
     const moveFwd = overlayBlocksMove ? 0 : (input.isKeyDown('w') ? 1 : 0) - (input.isKeyDown('s') ? 1 : 0);
     const moveRight = overlayBlocksMove ? 0 : (input.isKeyDown('d') ? 1 : 0) - (input.isKeyDown('a') ? 1 : 0);
     const run = !overlayBlocksMove && input.isKeyDown('shift');
@@ -238,32 +290,27 @@ class MainNightScene implements Scene {
     const flagTogglePressed = isPlaying && !overlayBlocksMove && input.isKeyPressed('q');
 
     if (isPlaying && !overlayBlocksMove) {
-      // تغییر بین حالت سوم‌شخص و پرواز آزاد با کلید G، اول/سوم‌شخص با C
+      // تغییر بین حالت سوم‌شخص و پرواز آزاد با کلید G، اول/سوم‌شخص با C و تعویض شخصیت با T
       if (input.isKeyPressed('g')) this.engine.ui.updateCameraMode(camera.toggleMode());
       if (input.isKeyPressed('c')) this.engine.ui.updateCameraMode(camera.toggleFirstThirdPerson());
       if (input.isKeyPressed('t')) this.engine.getCrowdManager().setPlayerCharacter(charMgr.cycleActiveCharacter());
 
-      // کنترل‌های سیستم جمعیت: F1 نقشه حرارتی، F2 شعار جمعی، F3 تغییر تعداد جمعیت، F4 رویداد تستی
+      // تعامل‌های گیم‌پلی جمعیت: F6 نقشه حرارتی، F7 آغاز/توقف شعار جمعی
       const crowdMgr = this.engine.getCrowdManager();
-      if (input.isKeyPressed('f1')) crowdMgr.toggleHeatmap();
-      if (input.isKeyPressed('f2') && crowdMgr.toggleChant()) missionMgr.onChantStarted();
-      if (input.isKeyPressed('f3')) crowdMgr.cycleCrowdSize();
-      if (input.isKeyPressed('f4')) crowdMgr.triggerNextTestEvent();
+      if (input.isKeyPressed('f6')) {
+        this.engine.settings.showCrowdHeatmap = crowdMgr.toggleHeatmap();
+        saveSettings(this.engine.settings);
+      }
+      if (input.isKeyPressed('f7') && crowdMgr.toggleChant()) missionMgr.onChantStarted();
 
-      // کنترل‌های آب‌وهوای پویا: F5 چرخه، F6 باران شدید، F7 طوفان، F8 برف سنگین، F9 مه غلیظ
-      const weatherMgr = this.engine.getWeatherManager();
-      if (input.isKeyPressed('f5')) weatherMgr.cycleWeather();
-      if (input.isKeyPressed('f6')) weatherMgr.setWeather('RAIN_HEAVY');
-      if (input.isKeyPressed('f7')) weatherMgr.setWeather('STORM');
-      if (input.isKeyPressed('f8')) weatherMgr.setWeather('SNOW_HEAVY');
-      if (input.isKeyPressed('f9')) weatherMgr.setWeather('FOG');
-
-      // چرخش دوربین با درگ ماوس
+      // چرخش دوربین با درگ ماوس (با اعمال حساسیت و معکوس محور عمودی از تنظیمات)
       const { dx, dy } = input.getMouseDelta();
       if ((input.isMouseButtonDown(0) || input.isMouseButtonDown(2)) && (dx !== 0 || dy !== 0)) {
         const player = charMgr.getActiveCharacter();
+        const sens = this.engine.settings.mouseSensitivity;
+        const ySign = this.engine.settings.invertY ? -1 : 1;
         this.tempFollowTarget.set(player.position.x, player.position.y + player.heightMeters * 0.82, player.position.z);
-        camera.orbitAround(this.tempFollowTarget, dx * 0.007, dy * 0.006);
+        camera.orbitAround(this.tempFollowTarget, dx * 0.007 * sens, dy * 0.006 * sens * ySign);
       }
 
       // زوم دوربین با اسکرول
@@ -281,49 +328,10 @@ class MainNightScene implements Scene {
         }
       }
 
-      // کنترل شدت باد با کلیدهای ۱ تا ۵ (انگلیسی و فارسی)
-      for (let preset = 1; preset <= 5; preset++) {
-        if (input.isKeyPressed(String(preset))) {
-          const nextStrength = WIND_PRESETS[preset];
-          if (nextStrength !== undefined) {
-            this.flag.setWindStrength(nextStrength);
-            weatherMgr.setManualWind(this.flag.cloth.windDirection, nextStrength);
-            this.engine.settings.windStrength = nextStrength;
-            this.engine.ui.updateWindDisplay(nextStrength);
-            this.engine.eventBus.emit('wind:changed', {
-              strength: nextStrength,
-              direction: this.flag.cloth.windDirection.clone(),
-            });
-          }
-        }
-      }
-
-      // تغییر تصادفی جهت باد با کلید V
-      if (input.isKeyPressed('v')) {
-        const nextDir = this.flag.randomizeWindDirection();
-        weatherMgr.setManualWind(nextDir, this.flag.cloth.windStrength);
-        this.engine.audioManager.setWindDirection(nextDir);
-        this.engine.eventBus.emit('wind:changed', {
-          strength: this.flag.cloth.windStrength,
-          direction: nextDir,
-        });
-      }
-
-      // کنترل‌های صوتی: U قطع/وصل، ۸ افزایش موسیقی، ۹ کاهش موسیقی، ۰ تغییر حالت صوتی
+      // قطع/وصل سریع صدا با کلید U (همگام با منوی تنظیمات)
       if (input.isKeyPressed('u')) {
-        this.engine.audioManager.toggleMute();
-        this.engine.ui.updateAudioStatus(this.engine.audioManager.getStatus());
-      }
-      if (input.isKeyPressed('8')) {
-        this.engine.audioManager.adjustMusicVolume(0.1);
-        this.engine.ui.updateAudioStatus(this.engine.audioManager.getStatus());
-      }
-      if (input.isKeyPressed('9')) {
-        this.engine.audioManager.adjustMusicVolume(-0.1);
-        this.engine.ui.updateAudioStatus(this.engine.audioManager.getStatus());
-      }
-      if (input.isKeyPressed('0')) {
-        this.engine.audioManager.cycleState();
+        this.engine.settings.muted = this.engine.audioManager.toggleMute();
+        saveSettings(this.engine.settings);
         this.engine.ui.updateAudioStatus(this.engine.audioManager.getStatus());
       }
     }
@@ -387,6 +395,7 @@ class MainNightScene implements Scene {
       characterBatch,
       crowdBatch,
       weatherBatch: this.engine.getWeatherManager().getRenderBatch(),
+      cinematicPost: this.engine.cinematicManager?.getPostState() ?? null,
     };
 
     renderer.render(renderData, this.engine.camera);
@@ -436,9 +445,23 @@ async function bootstrap(): Promise<void> {
     engine.sceneManager.addScene(mainScene.name, mainScene);
     await engine.sceneManager.switchScene(mainScene.name);
 
-    // شروع رندر زنده در پس‌زمینه و نمایش منوی چرخ‌فلک انتخاب شخصیت
+    // شروع رندر زنده در پس‌زمینه و پخش کات‌سین افتتاحیه بازی (با کلیک یا Space رد می‌شود)
     engine.startLoopInMenu();
+    const onCutsceneClick = (ev: MouseEvent): void => {
+      void engine.audioManager.unlock();
+      const target = ev.target instanceof HTMLElement ? ev.target : null;
+      if (target?.closest('.cinematic-editor-modal')) return;
+      const cm = engine.cinematicManager;
+      if (cm?.isCutscenePlaying() && cm.cutscenePlayer.getElapsedTime() > 0.35) {
+        cm.skipCutscene();
+      }
+    };
+    window.addEventListener('click', onCutsceneClick);
+
+    await engine.getCinematicManager().playCutscene('intro_game');
+
     const charMgr = engine.getCharacterManager();
+    engine.camera.setShowcaseView(charMgr.getActiveCharacter().position);
     const selectMenu = new CharacterSelectMenu(charMgr.getPlayableCharacters(), (previewChar) => {
       charMgr.setActiveCharacter(previewChar.name);
       engine.camera.setShowcaseView(previewChar.position);
@@ -449,11 +472,14 @@ async function bootstrap(): Promise<void> {
     charMgr.setShowcaseMode(false);
     engine.getCrowdManager().setPlayerCharacter(chosenCharacter);
     engine.camera.enterCharacterFollow(chosenCharacter.position);
+    if (engine.settings.defaultCameraMode === 'first_person' && engine.camera.mode !== 'first_person') {
+      engine.camera.toggleFirstThirdPerson();
+    }
     engine.ui.updateCameraMode(engine.camera.mode);
     selectMenu.dispose();
 
     engine.enterPlaying();
-    // نمایش کارت عنوان اپیزود ۱ («شب اول»)، کات‌سین افتتاحیه و آغاز اولین دیالوگ
+    // نمایش کارت عنوان اپیزود ۱ («شب اول»)، کات‌سین شروع جنگ و آغاز اولین دیالوگ
     void engine.getDialogueManager().playEpisodeIntro(1);
   } catch (err: unknown) {
     const message =

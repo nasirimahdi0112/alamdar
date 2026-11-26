@@ -1,6 +1,8 @@
 import { MSAA_SAMPLE_COUNT, NIGHT_LIGHTING } from '@/config/constants';
 import type { GraphicsBackend, MeshData, RenderSceneData } from '@/config/types';
 import { Mat4 } from '@/math/Mat4';
+import { CullingSystem } from '@/optimization/CullingSystem';
+import { DrawCallOptimizer } from '@/optimization/DrawCallOptimizer';
 import { PostProcessing } from '@/world/PostProcessing';
 import type { WorldRenderBatch } from '@/world/types';
 import { BufferManager } from './BufferManager';
@@ -48,6 +50,8 @@ const SCENE_FORMAT: GPUTextureFormat = 'rgba8unorm';
  * رندرر پیشرفته WebGPU با 4x MSAA، ۱۶ منبع نور شبانه، ساختمان‌ها، چراغ‌های Instanced، پرچم و پس‌پردازش Bloom+ACES
  */
 export class WebGPURenderer extends Renderer {
+  public readonly drawCallOptimizer = new DrawCallOptimizer();
+  public readonly cullingSystem = new CullingSystem();
   private device: GPUDevice | null = null;
   private context: GPUCanvasContext | null = null;
   private bufferManager: BufferManager | null = null;
@@ -177,6 +181,7 @@ export class WebGPURenderer extends Renderer {
       await this.crowdRenderer.init();
       this.weatherRenderer = new WebGPUWeatherPass(device, this.layouts.globalLayout, SCENE_FORMAT);
       await this.weatherRenderer.init(this.shaderModule);
+      this.drawCallOptimizer.init(); this.cullingSystem.init();
       this.resize(canvas.width || window.innerWidth, canvas.height || window.innerHeight);
       this.initialized = true;
       return true;
@@ -362,6 +367,7 @@ export class WebGPURenderer extends Renderer {
       if (this.lampInstBuf && world.lampInstances.length > 0) this.bufferManager.updateBuffer(this.lampInstBuf, world.lampInstances);
     }
     if (!this.msaaColorTex || !this.sceneColorTex || !this.depthTex || !this.globalBindGroup) return;
+    this.cullingSystem.frustumCulling.updateFrustum(camera);
 
     this.cameraData.set(camera.getProjectionMatrix(true).toArray(), 0);
     this.cameraData.set(camera.getViewMatrix().toArray(), 16);
@@ -478,6 +484,7 @@ export class WebGPURenderer extends Renderer {
   }
 
   public dispose(): void {
+    this.drawCallOptimizer.dispose(); this.cullingSystem.dispose();
     this.weatherRenderer?.dispose(); this.crowdRenderer?.dispose(); this.characterRenderer?.dispose(); this.postProcessing?.dispose();
     this.msaaColorTex?.destroy(); this.sceneColorTex?.destroy(); this.depthTex?.destroy();
     for (const m of this.meshes.values()) { m.pos.destroy(); m.norm.destroy(); m.uv.destroy(); m.weight?.destroy(); m.idx.destroy(); }

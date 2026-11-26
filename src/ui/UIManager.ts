@@ -1,13 +1,16 @@
 import type { AudioStatusSnapshot } from '@/audio/types';
 import type { CharacterHudSnapshot } from '@/character/types';
+import type { GameSettings } from '@/config/settings';
 import type { GraphicsBackend } from '@/config/types';
 import type { CrowdHudSnapshot, DensityMap } from '@/crowd/types';
 import { AudioVisualizer } from './AudioVisualizer';
 import { CharacterHUD } from './CharacterHUD';
 import { CrowdCounter } from './CrowdCounter';
+import { HelpGuideMenu } from './HelpGuideMenu';
 import { HUD } from './HUD';
 import { LoadingScreen } from './LoadingScreen';
 import { MoraleMeter } from './MoraleMeter';
+import { SettingsMenu } from './SettingsMenu';
 
 /**
  * مدیر لایه‌های رابط کاربری شامل صفحه بارگذاری، HUD، بنر فعال‌سازی صدا و ویژوالایزر
@@ -19,10 +22,14 @@ export class UIManager {
   public readonly crowdCounter: CrowdCounter;
   public readonly moraleMeter: MoraleMeter;
   public readonly audioVisualizer: AudioVisualizer;
+  public readonly settingsMenu: SettingsMenu;
+  public readonly helpGuideMenu: HelpGuideMenu;
 
   private readonly overlayRoot: HTMLElement;
   private audioPromptButton: HTMLButtonElement | null = null;
   private errorElement: HTMLDivElement | null = null;
+  private hudVisible = false;
+  private visualizerEnabled = true;
 
   public constructor() {
     const overlay = document.getElementById('ui-overlay');
@@ -37,6 +44,8 @@ export class UIManager {
     this.crowdCounter = new CrowdCounter(this.overlayRoot);
     this.moraleMeter = new MoraleMeter(this.overlayRoot);
     this.audioVisualizer = new AudioVisualizer(this.overlayRoot);
+    this.settingsMenu = new SettingsMenu(document.body);
+    this.helpGuideMenu = new HelpGuideMenu(document.body);
 
     this.hud.setVisible(false);
     this.characterHud.setVisible(false);
@@ -47,15 +56,17 @@ export class UIManager {
 
   /** نمایش لایه HUD هنگام شروع صحنه اصلی */
   public showHUD(): void {
+    this.hudVisible = true;
     this.hud.setVisible(true);
     this.characterHud.setVisible(true);
     this.crowdCounter.setVisible(true);
     this.moraleMeter.setVisible(true);
-    this.audioVisualizer.setVisible(true);
+    this.audioVisualizer.setVisible(this.visualizerEnabled);
   }
 
   /** پنهان کردن لایه HUD */
   public hideHUD(): void {
+    this.hudVisible = false;
     this.hud.setVisible(false);
     this.characterHud.setVisible(false);
     this.crowdCounter.setVisible(false);
@@ -203,6 +214,25 @@ export class UIManager {
     this.hud.bindMissionButtons(onMissions, onMissionMap);
   }
 
+  public bindPhase10Buttons(onCalendar: () => void, onCityMap: () => void): void {
+    this.hud.bindPhase10Buttons(onCalendar, onCityMap);
+  }
+
+  public bindSettingsButton(onSettings: () => void): void {
+    this.hud.bindSettingsButton(onSettings);
+  }
+
+  public bindHelpButton(onHelp: () => void): void {
+    this.hud.bindHelpButton(onHelp);
+  }
+
+  /** اعمال تنظیمات نمایش عناصر HUD و موج‌نگار صدا */
+  public applyDisplaySettings(settings: GameSettings): void {
+    this.visualizerEnabled = settings.showAudioVisualizer;
+    this.hud.applyDisplaySettings(settings.showFps, settings.showMinimap, settings.showControlHints);
+    this.audioVisualizer.setVisible(this.hudVisible && this.visualizerEnabled);
+  }
+
   /** به‌روزرسانی نشان اپیزود فعال در HUD */
   public updateEpisodeBadge(episodeNum: number, title: string): void {
     this.hud.setEpisodeBadge(episodeNum, title);
@@ -229,6 +259,8 @@ export class UIManager {
     this.crowdCounter.dispose();
     this.moraleMeter.dispose();
     this.audioVisualizer.dispose();
+    this.settingsMenu.dispose();
+    this.helpGuideMenu.dispose();
     if (this.audioPromptButton) {
       this.audioPromptButton.remove();
       this.audioPromptButton = null;

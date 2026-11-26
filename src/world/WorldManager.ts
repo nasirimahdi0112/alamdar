@@ -1,6 +1,8 @@
 import type { MeshData } from '@/config/types';
+import { StreamingSystem } from '@/loading/StreamingSystem';
 import { Noise } from '@/math/Noise';
 import { Vec3 } from '@/math/Vec3';
+import { LODManager as OptimizationLODManager } from '@/optimization/LODManager';
 import type { Camera } from '@/renderer/Camera';
 import { LightingSystem } from '@/renderer/LightingSystem';
 import { ParticleSystem } from '@/renderer/ParticleSystem';
@@ -32,6 +34,8 @@ export class WorldManager {
   public readonly fogSystem: FogSystem;
   public readonly postProcessing: PostProcessing;
   public readonly lodManager: LODManager;
+  public readonly optimizationLOD = new OptimizationLODManager();
+  public readonly streamingSystem = new StreamingSystem();
   public readonly particleSystem: ParticleSystem;
 
   /** زمان روز/شب (فعلاً ثابت روی ۰.۸ برای فضای شبانه با زیرساخت آماده تغییر) */
@@ -129,6 +133,8 @@ export class WorldManager {
     this.environment.applyTimeOfDay(this.timeOfDay);
     this.particleSystem.seedAround(this.camera.position);
     this.lodManager.update(this.camera.position, this.cityData.buildings);
+    this.optimizationLOD.init(); this.streamingSystem.init();
+    for (const b of this.cityData.buildings) this.optimizationLOD.registerEntity(`bld_${b.id}`, b.position);
     this.rebuildBuildingBatches();
     this.lightingSystem.updateActiveLights(this.camera.position);
 
@@ -176,6 +182,8 @@ export class WorldManager {
 
     // به‌روزرسانی ذرات شبانه و ضریب محصورشدگی شهری برای سیستم صوتی
     this.particleSystem.update(dt, this.camera.position, windDirection, windStrength);
+    this.optimizationLOD.update(this.camera.position);
+    this.streamingSystem.update(playerPosition);
     this.currentEnclosureFactor = this.cityGenerator.getUrbanEnclosureFactor(playerPosition);
   }
 
@@ -442,8 +450,40 @@ export class WorldManager {
     return this.activeEpisodeRegions.has(region);
   }
 
+  /** اعمال وضعیت جو شبانه (مه، دمای رنگ، نور محیط و فاز شب) بر رندر جهان شهری */
+  public applyNightAtmosphere(atm: import('@/night/types').AtmosphereState): void {
+    const phaseTimeMap: Readonly<Record<import('@/night/types').NightPhase, number>> = {
+      EARLY_NIGHT: 0.78,
+      MIDNIGHT: 0.52,
+      LATE_NIGHT: 0.42,
+      PRE_DAWN: 0.28,
+    };
+    this.timeOfDay = phaseTimeMap[atm.phase];
+    this.environment.applyTimeOfDay(this.timeOfDay);
+    this.fogSystem.updateDensity(0.004 + atm.fogDensity * 0.022);
+    const warmBoost = atm.phase === 'PRE_DAWN' ? 0.024 : 0;
+    this.fogSystem.updateFogColor(
+      new Vec3(0.02 + warmBoost * 0.7, 0.024 + warmBoost * 0.5, 0.055 + atm.ambientLight * 0.04)
+    );
+  }
+
+  /** اعمال آثار ماندگار تخریب در مختصات شهری (تضعیف چراغ‌های پیرامون و ثبت نقطه آسیب) */
+  public applyCityDestruction(location: Vec3, level: number): void {
+    if (!this.cityData || level <= 0) return;
+    const radiusSq = (20 + level * 0.6) ** 2;
+    const dimFactor = Math.max(0.25, 1 - level / 120);
+    for (const lamp of this.cityData.lamps) {
+      const dx = lamp.position.x - location.x;
+      const dz = lamp.position.z - location.z;
+      if (dx * dx + dz * dz <= radiusSq) {
+        this.lightingSystem.updateLightIntensity(lamp.getLightSourceId(), lamp.getIntensity() * dimFactor);
+      }
+    }
+  }
+
   /** آزادسازی کامل منابع جهان شهری */
   public dispose(): void {
+    this.optimizationLOD.dispose(); this.streamingSystem.dispose();
     this.lightingSystem.clear();
     this.postProcessing.dispose();
     this.cityData = null;

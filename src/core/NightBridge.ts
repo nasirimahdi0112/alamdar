@@ -1,0 +1,85 @@
+import type { Flag } from '@/entities/Flag';
+import { Vec3 } from '@/math/Vec3';
+import type { FlagStatus, NightWorldBridge } from '@/night/types';
+import type { Engine } from './Engine';
+
+/**
+ * پل یکپارچه‌سازی سیستم ۲۰۰ شب (NightManager) با جهان شهری، جمعیت، آب‌وهوا، پرچم و شخصیت فعال
+ */
+export function createNightWorldBridge(engine: Engine, getActiveFlag: () => Flag | null): NightWorldBridge {
+  return {
+    getCrowdSize: () => engine.crowdManager?.getCrowdCount() ?? 140,
+    getMorale: () => engine.crowdManager?.getAverageMorale() ?? 62,
+    getFlagStatus: (): FlagStatus => {
+      const flag = getActiveFlag();
+      const player = engine.characterManager?.playerCharacter;
+      if (flag?.isBeingCarried() || player?.isCarryingFlag) return 'CARRIED';
+      if ((engine.crowdManager?.getCrowdNearPosition(flag?.getBasePosition() ?? new Vec3(0, 0, 0), 14) ?? 0) > 15) {
+        return 'GUARDED';
+      }
+      return 'RAISED';
+    },
+    getPlayerPosition: () => engine.characterManager?.playerCharacter?.position.clone() ?? engine.camera.position.clone(),
+    getPlayerState: () => {
+      const player = engine.characterManager?.playerCharacter;
+      if (!player) return 'idle';
+      if (player.isCarryingFlag) return 'carrying_flag';
+      return Math.hypot(player.velocity.x, player.velocity.z) > 1.2 ? 'moving' : 'standing';
+    },
+    getWeatherType: () => engine.weatherManager?.getCurrentWeather().type ?? 'CLEAR',
+    onCrowdMoraleDelta: (delta: number, pos: Vec3) => {
+      if (delta >= 0) engine.crowdManager?.morale.boostMorale(delta, 110, pos);
+      else engine.crowdManager?.morale.reduceMorale(Math.abs(delta), 110, pos);
+    },
+    onCrowdEvent: (eventName: string) => {
+      engine.crowdManager?.triggerCrowdEvent(eventName);
+    },
+    onNightStarted: (_nightNumber, atmosphere) => {
+      engine.worldManager?.applyNightAtmosphere(atmosphere);
+      engine.audioManager.playNightTransitionCue();
+    },
+    onAtmosphereUpdated: (atmosphere) => {
+      engine.worldManager?.applyNightAtmosphere(atmosphere);
+    },
+    onDestructionAdded: (location: Vec3, level: number) => {
+      engine.worldManager?.applyCityDestruction(location, level);
+    },
+  };
+}
+
+/**
+ * به‌روزرسانی فریم مأموریت‌ها با جمع‌آوری وضعیت بازیکن، پرچم، جمعیت و آب‌وهوا
+ */
+export function updateEngineMissionFrame(
+  engine: Engine,
+  dt: number,
+  activeFlag: Flag | null,
+  lastPlayerPos: Vec3 | null
+): Vec3 | null {
+  if (!engine.missionManager) return lastPlayerPos;
+  const player = engine.characterManager?.playerCharacter;
+  const pos = player ? player.position : engine.camera.position;
+  const moved = lastPlayerPos ? Math.hypot(pos.x - lastPlayerPos.x, pos.z - lastPlayerPos.z) : 0;
+  const crowdHud = engine.crowdManager?.getHudSnapshot();
+  const weather = engine.weatherManager?.getCurrentWeather();
+
+  engine.missionManager.update(dt, {
+    dt,
+    playerPosition: pos,
+    playerMovingDistance: moved,
+    isCarryingFlag: Boolean(activeFlag?.isBeingCarried() || player?.isCarryingFlag),
+    flagPosition: activeFlag ? activeFlag.getBasePosition() : pos,
+    flagCarriedTime: activeFlag?.getCarriedDuration() ?? 0,
+    crowdCount: crowdHud?.totalCount ?? 0,
+    crowdNearPlayer: engine.crowdManager ? engine.crowdManager.getCrowdNearPosition(pos, 26) : 0,
+    morale: crowdHud?.morale ?? 50,
+    isChanting: crowdHud?.isChanting ?? false,
+    chanterCount: crowdHud?.chanterCount ?? 0,
+    weatherType: weather?.type ?? 'CLEAR',
+    rainIntensity: weather?.rainIntensity ?? 0,
+    isStorming: engine.weatherManager?.isStorming() ?? false,
+    timeOfDay: engine.narrativeManager?.getStoryState().timeOfDay ?? 22.5,
+    currentEpisode: engine.narrativeManager?.getCurrentEpisode() ?? 1,
+  });
+  return pos.clone();
+}

@@ -36,6 +36,9 @@ export class Keyboard {
     'ن': 'k',
     'ل': 'g',
     'ع': 'u',
+    'خ': 'o',
+    'د': 'n',
+    'ا': 'h',
   };
 
   public constructor() {
@@ -76,6 +79,8 @@ export class Keyboard {
       keys.push('tab');
     } else if (event.code === 'Escape') {
       keys.push('escape');
+    } else if (event.code === 'Backquote') {
+      keys.push('`');
     } else if (
       event.code === 'F1' ||
       event.code === 'F2' ||
@@ -85,7 +90,8 @@ export class Keyboard {
       event.code === 'F6' ||
       event.code === 'F7' ||
       event.code === 'F8' ||
-      event.code === 'F9'
+      event.code === 'F9' ||
+      event.code === 'F10'
     ) {
       keys.push(event.code.toLowerCase());
     }
@@ -98,10 +104,15 @@ export class Keyboard {
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
       if (event.code === 'Escape') {
         this.pressedKeys.add('escape');
+      } else if (event.code === 'Backquote' && target.classList.contains('dbg-console-input')) {
+        event.preventDefault();
+        this.pressedKeys.add('`');
+        this.pressedKeys.add('backquote');
       }
       return;
     }
     if (
+      event.code === 'Backquote' ||
       event.code === 'Tab' ||
       event.code === 'Space' ||
       event.code === 'F1' ||
@@ -112,7 +123,8 @@ export class Keyboard {
       event.code === 'F6' ||
       event.code === 'F7' ||
       event.code === 'F8' ||
-      event.code === 'F9'
+      event.code === 'F9' ||
+      event.code === 'F10'
     ) {
       event.preventDefault();
     }

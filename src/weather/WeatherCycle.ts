@@ -80,6 +80,7 @@ export class WeatherCycle {
   public readonly history: WeatherType[] = [];
 
   private transitioning = false;
+  private stageLocked = false;
   private transitionDuration: number = WEATHER_CONFIG.CYCLE.TRANSITION_TIME;
   private transitionElapsed = 0;
   private onTransitionStart: ((from: WeatherType, to: WeatherType) => void) | null = null;
@@ -124,6 +125,10 @@ export class WeatherCycle {
         }
         this.onTransitionComplete?.(this.currentType);
       }
+      return;
+    }
+
+    if (this.stageLocked) {
       return;
     }
 
@@ -184,7 +189,12 @@ export class WeatherCycle {
     return Math.max(0, this.duration - this.elapsed);
   }
 
-  /** تغییر اجباری آب‌وهوا (برای تست با کلیدهای F5-F9 یا رویدادهای داستانی) */
+  /** قفل کردن چرخه خودکار روی آب‌وهوای تعیین‌شده توسط مرحله فعلی */
+  public setStageLocked(locked: boolean): void {
+    this.stageLocked = locked;
+  }
+
+  /** تغییر اجباری آب‌وهوا (توسط مرحله یا رویدادهای داستانی) */
   public forceWeather(type: WeatherType, immediate = false): void {
     if (immediate) {
       this.currentType = type;

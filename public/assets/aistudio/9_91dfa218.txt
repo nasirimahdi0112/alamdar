@@ -1,0 +1,1474 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ تا ۸ (رندر، صوتی، محیط شهری، کاراکتر، جمعیت، دیالوگ، آب‌وهوا، مأموریت) ساخته شده‌اند.
+اکنون فاز ۹ را اضافه کن: سیستم کات‌سین سینمایی با دوربین پیشرفته،
+ترنزیشن‌های حرفه‌ای، افکت‌های سینمایی، و کنترل کامل دوربین.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── cinematic/
+│   ├── CinematicManager.ts
+│   ├── Cutscene.ts
+│   ├── CutscenePlayer.ts
+│   ├── CutsceneEditor.ts
+│   ├── CameraDirector.ts
+│   ├── CameraRig.ts
+│   ├── CameraPath.ts
+│   ├── CameraShot.ts
+│   ├── CameraTransition.ts
+│   ├── CameraEffects.ts
+│   ├── DepthOfField.ts
+│   ├── LensFlare.ts
+│   ├── Vignette.ts
+│   ├── FilmGrain.ts
+│   ├── MotionBlur.ts
+│   ├── ColorGrading.ts
+│   ├── SlowMotion.ts
+│   ├── CinematicUI.ts
+│   ├── Letterbox.ts
+│   └── types.ts
+├── cinematic/shots/
+│   ├── EstablishingShot.ts
+│   ├── CloseUpShot.ts
+│   ├── WideShot.ts
+│   ├── TrackingShot.ts
+│   ├── CraneShot.ts
+│   ├── DollyShot.ts
+│   ├── PanShot.ts
+│   ├── TiltShot.ts
+│   ├── ZoomShot.ts
+│   ├── OrbitShot.ts
+│   ├── FollowShot.ts
+│   ├── POVShot.ts
+│   ├── OverShoulderShot.ts
+│   ├── DroneShot.ts
+│   └── StaticShot.ts
+├── cinematic/transitions/
+│   ├── FadeTransition.ts
+│   ├── CutTransition.ts
+│   ├── DissolveTransition.ts
+│   ├── WipeTransition.ts
+│   ├── MatchCutTransition.ts
+│   ├── JumpCutTransition.ts
+│   ├── WhipPanTransition.ts
+│   ├── IrisTransition.ts
+│   ├── LumaTransition.ts
+│   └── MontageTransition.ts
+├── cinematic/content/
+│   ├── Episode01Cutscenes.ts
+│   ├── Episode02Cutscenes.ts
+│   ├── Episode03Cutscenes.ts
+│   ├── Episode04Cutscenes.ts
+│   ├── Episode05Cutscenes.ts
+│   ├── Episode06Cutscenes.ts
+│   ├── Episode07Cutscenes.ts
+│   ├── Episode08Cutscenes.ts
+│   ├── Episode09Cutscenes.ts
+│   ├── Episode10Cutscenes.ts
+│   ├── CharacterCutscenes.ts
+│   ├── EventCutscenes.ts
+│   ├── EndingCutscenes.ts
+│   └── IntroOutro.ts
+├── config/
+│   └── cinematicConfig.ts
+└── audio/
+    └── CinematicAudio.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی سینمایی (src/config/cinematicConfig.ts)
+═══════════════════════════════════════════
+
+const CINEMATIC_CONFIG = {
+  // تنظیمات دوربین
+  CAMERA: {
+    DEFAULT_FOV: 60,
+    CINEMATIC_FOV: 45,
+    CLOSEUP_FOV: 35,
+    WIDE_FOV: 75,
+    NEAR_PLANE: 0.1,
+    FAR_PLANE: 1000,
+    SMOOTH_FACTOR: 0.08,
+    MAX_SPEED: 10.0,
+    MAX_ROTATION_SPEED: 3.0,
+  },
+  
+  // تنظیمات کات‌سین
+  CUTSCENE: {
+    LETTERBOX_HEIGHT: 0.12,
+    FADE_DURATION: 1.5,
+    DISSOLVE_DURATION: 2.0,
+    SKIP_DELAY: 1.0,
+    AUTO_ADVANCE_DELAY: 0.5,
+    SUBTITLE_MARGIN: 0.05,
+  },
+  
+  // تنظیمات افکت‌ها
+  EFFECTS: {
+    DOF: {
+      MAX_BLUR: 8.0,
+      FOCAL_LENGTH: 50,
+      APERTURE: 2.8,
+      FOCUS_SPEED: 3.0,
+    },
+    LENS_FLARE: {
+      INTENSITY: 0.8,
+      THRESHOLD: 0.7,
+      GHOST_COUNT: 5,
+    },
+    VIGNETTE: {
+      INTENSITY: 0.4,
+      RADIUS: 0.8,
+      SOFTNESS: 0.5,
+    },
+    FILM_GRAIN: {
+      INTENSITY: 0.05,
+      SIZE: 1.0,
+      LUMINANCE_JITTER: 0.1,
+    },
+    MOTION_BLUR: {
+      INTENSITY: 0.5,
+      SAMPLES: 8,
+      MAX_VELOCITY: 20.0,
+    },
+    COLOR_GRADING: {
+      CONTRAST: 1.1,
+      SATURATION: 0.9,
+      TEMPERATURE: 0.0,
+      TINT: 0.0,
+      SHADOWS: [0.05, 0.05, 0.1],
+      HIGHLIGHTS: [1.0, 0.95, 0.9],
+    },
+  },
+  
+  // تنظیمات اسلوموشن
+  SLOW_MOTION: {
+    FACTORS: [0.25, 0.5, 0.75],
+    TRANSITION_TIME: 0.3,
+    MAX_DURATION: 5.0,
+  },
+  
+  // انواع نما
+  SHOT_TYPES: {
+    ESTABLISHING: { fov: 75, distance: 50 },
+    CLOSE_UP: { fov: 35, distance: 1.5 },
+    EXTREME_CLOSE_UP: { fov: 30, distance: 0.5 },
+    MEDIUM: { fov: 50, distance: 4 },
+    WIDE: { fov: 65, distance: 15 },
+    EXTREME_WIDE: { fov: 80, distance: 40 },
+    OVER_SHOULDER: { fov: 50, distance: 2.5 },
+    POV: { fov: 70, distance: 0 },
+    DRONE: { fov: 60, distance: 30 },
+  },
+  
+  // ترنزیشن‌ها
+  TRANSITIONS: {
+    FADE: { duration: 1.5 },
+    CUT: { duration: 0 },
+    DISSOLVE: { duration: 2.0 },
+    WIPE: { duration: 1.0 },
+    MATCH_CUT: { duration: 0.5 },
+    JUMP_CUT: { duration: 0 },
+    WHIP_PAN: { duration: 0.3 },
+    IRIS: { duration: 1.0 },
+    LUMA: { duration: 1.5 },
+    MONTAGE: { duration: 0.5 },
+  },
+};
+
+export default CINEMATIC_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: مدیر سینمایی (src/cinematic/CinematicManager.ts)
+═══════════════════════════════════════════
+
+کلاس CinematicManager:
+
+وظیفه: مدیریت کل سیستم کات‌سین و دوربین سینمایی.
+
+ساختار:
+- cameraDirector: CameraDirector
+- cutscenePlayer: CutscenePlayer
+- effectsManager: CameraEffects
+- transitionManager: TransitionManager
+- letterbox: Letterbox
+- isPlaying: boolean
+- currentCutscene: Cutscene | null
+- queue: Cutscene[]
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - مقداردهی اولیه دوربین
+  - بارگذاری کات‌سین‌ها
+  - آماده‌سازی افکت‌ها
+- update(dt: number): void
+  - به‌روزرسانی کات‌سین فعال
+  - به‌روزرسانی دوربین
+  - به‌روزرسانی افکت‌ها
+  - به‌روزرسانی ترنزیشن‌ها
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر افکت‌های پس‌پردازش
+  - رندر لترباکس
+  - رندر زیرنویس
+- playCutscene(cutsceneId: string): Promise<void>
+  - پخش کات‌سین
+  - تعلیق گیم‌پلی
+  - فعال کردن لترباکس
+- stopCutscene(): void
+  - توقف کات‌سین
+  - بازگشت به گیم‌پلی
+- skipCutscene(): void
+  - رد کردن کات‌سین
+- pauseCutscene(): void
+- resumeCutscene(): void
+- isCutscenePlaying(): boolean
+- queueCutscene(cutsceneId: string): void
+  - اضافه کردن به صف
+- getCamera(): CameraRig
+- dispose(): void
+
+مدیریت چرخه حیات کات‌سین:
+1. شروع: گیم‌پلی تعلیق می‌شود
+2. لترباکس: نوارهای سیاه بالا و پایین
+3. پخش: نماها به ترتیب پخش می‌شوند
+4. دیالوگ: زیرنویس نمایش داده می‌شود
+5. پایان: لترباکس محو می‌شود
+6. بازگشت: گیم‌پلی از سر گرفته می‌شود
+
+═══════════════════════════════════════════
+بخش چهارم: کات‌سین (src/cinematic/Cutscene.ts)
+═══════════════════════════════════════════
+
+کلاس Cutscene:
+
+ساختار:
+- id: string
+- name: string
+- description: string
+- shots: CameraShot[]
+- dialogues: DialogueLine[]
+- audio: AudioCue[]
+- effects: EffectCue[]
+- duration: number
+- episode: number
+- act: number
+- isSkippable: boolean
+- isInterruptible: boolean
+- prerequisites: string[]
+- triggers: CutsceneTrigger[]
+
+متدها:
+- constructor(config: CutsceneConfig)
+- init(): Promise<void>
+  - آماده‌سازی نماها
+  - بارگذاری صداها
+- play(): Promise<void>
+  - پخش کات‌سین
+- pause(): void
+- resume(): void
+- stop(): void
+- skip(): void
+- update(dt: number): void
+  - به‌روزرسانی نمای فعلی
+  - بررسی زمان دیالوگ
+  - بررسی افکت‌ها
+- getCurrentShot(): CameraShot
+- getCurrentDialogue(): DialogueLine | null
+- getProgress(): number (0-1)
+- isFinished(): boolean
+- dispose(): void
+
+کلاس CutsceneTrigger:
+- type: 'automatic' | 'proximity' | 'dialogue' | 'event' | 'mission'
+- condition: TriggerCondition
+- once: boolean
+
+═══════════════════════════════════════════
+بخش پنجم: پخش‌کننده کات‌سین (src/cinematic/CutscenePlayer.ts)
+═══════════════════════════════════════════
+
+کلاس CutscenePlayer:
+
+وظیفه: اجرای کات‌سین با هماهنگی کامل.
+
+ساختار:
+- currentCutscene: Cutscene | null
+- currentShotIndex: number
+- elapsedTime: number
+- state: PlayerState ('idle' | 'playing' | 'paused' | 'finished')
+- subtitleSystem: SubtitleSystem
+
+متدها:
+- constructor(cameraDirector: CameraDirector)
+- play(cutscene: Cutscene): Promise<void>
+  - شروع پخش
+  - نمایش لترباکس
+  - فعال کردن زیرنویس
+- update(dt: number): void
+  - پیشبرد زمان
+  - تعویض نما در زمان مناسب
+  - نمایش دیالوگ
+  - اعمال افکت‌ها
+- stop(): void
+  - توقف پخش
+  - پنهان کردن لترباکس
+- pause(): void
+- resume(): void
+- skip(): void
+  - رد کردن به انتهای کات‌سین
+- getElapsedTime(): number
+- getCurrentShotIndex(): number
+- isPlaying(): boolean
+- dispose(): void
+
+الگوریتم پخش:
+
+شروع با نمای اول
+برای هر نما:
+a. دوربین به موقعیت نما برود
+b. ترنزیشن از نمای قبلی
+c. دیالوگ‌های این نما پخش شوند
+d. افکت‌ها اعمال شوند
+e. بعد از مدت نما، برو به نمای بعدی
+بعد از آخرین نما:
+a. ترنزیشن پایانی
+b. محو شدن لترباکس
+c. بازگشت به گیم‌پلی
+
+
+═══════════════════════════════════════════
+بخش ششم: کارگردان دوربین (src/cinematic/CameraDirector.ts)
+═══════════════════════════════════════════
+
+کلاس CameraDirector:
+
+وظیفه: مدیریت حرکت دوربین و انتخاب نماها.
+
+ساختار:
+- camera: CameraRig
+- currentShot: CameraShot | null
+- targetPosition: Vec3
+- targetLookAt: Vec3
+- targetFOV: number
+- transitionProgress: number
+- isTransitioning: boolean
+
+متدها:
+- constructor(camera: CameraRig)
+- setShot(shot: CameraShot): void
+  - تنظیم نمای جدید
+  - شروع حرکت دوربین
+- update(dt: number): void
+  - به‌روزرسانی حرکت دوربین
+  - نرم‌سازی حرکت
+  - اعمال لرزش (در صورت وجود)
+- lookAt(target: Vec3, smooth: number): void
+- moveTo(position: Vec3, smooth: number): void
+- setFOV(fov: number, smooth: number): void
+- follow(target: Vec3, offset: Vec3): void
+  - دنبال کردن یک هدف
+- orbit(center: Vec3, radius: number, speed: number): void
+  - چرخش دور یک نقطه
+- shake(intensity: number, duration: number): void
+  - لرزش دوربین
+- getCamera(): CameraRig
+- getViewMatrix(): Mat4
+- getProjectionMatrix(): Mat4
+- dispose(): void
+
+حرکت دوربین:
+- استفاده از lerp برای نرمی
+- سرعت قابل تنظیم
+- شتاب و ترمز طبیعی
+- محدودیت‌های زاویه
+
+═══════════════════════════════════════════
+بخش هفتم: ریگ دوربین (src/cinematic/CameraRig.ts)
+═══════════════════════════════════════════
+
+کلاس CameraRig:
+
+وظیفه: مدیریت فیزیکی دوربین.
+
+ساختار:
+- position: Vec3
+- rotation: Quaternion
+- fov: number
+- nearPlane: number
+- farPlane: number
+- aspect: number
+- velocity: Vec3
+- angularVelocity: Vec3
+- targetPosition: Vec3
+- targetRotation: Quaternion
+- targetFOV: number
+- shakeOffset: Vec3
+- shakeIntensity: number
+
+متدها:
+- constructor()
+- update(dt: number): void
+  - به‌روزرسانی موقعیت
+  - به‌روزرسانی چرخش
+  - اعمال لرزش
+  - به‌روزرسانی ماتریس‌ها
+- setPosition(pos: Vec3): void
+- setRotation(rot: Quaternion): void
+- setFOV(fov: number): void
+- getPosition(): Vec3
+- getRotation(): Quaternion
+- getFOV(): number
+- getForward(): Vec3
+- getRight(): Vec3
+- getUp(): Vec3
+- getViewMatrix(): Mat4
+- getProjectionMatrix(): Mat4
+- lookAt(target: Vec3): void
+- shake(intensity: number, duration: number): void
+- stopShake(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش هشتم: مسیر دوربین (src/cinematic/CameraPath.ts)
+═══════════════════════════════════════════
+
+کلاس CameraPath:
+
+وظیفه: تعریف مسیر حرکت دوربین.
+
+ساختار:
+- points: PathPoint[]
+- curveType: 'linear' | 'bezier' | 'catmull-rom'
+- duration: number
+- isLooping: boolean
+
+کلاس PathPoint:
+- position: Vec3
+- lookAt: Vec3
+- fov: number
+- time: number (0-1)
+- easing: EasingType
+
+متدها:
+- constructor(curveType: string)
+- addPoint(position: Vec3, lookAt: Vec3, fov: number, time: number): void
+- removePoint(index: number): void
+- getPosition(t: number): Vec3
+  - محاسبه موقعیت در زمان t
+- getLookAt(t: number): Vec3
+- getFOV(t: number): number
+- getDuration(): number
+- setDuration(duration: number): void
+- sample(count: number): PathPoint[]
+  - نمونه‌برداری از مسیر
+- dispose(): void
+
+انواع منحنی:
+
+1. **خطی (Linear)**:
+   - حرکت مستقیم بین نقاط
+   - سریع و ساده
+
+2. **بزیه (Bezier)**:
+   - منحنی نرم
+   - کنترل با نقاط کنترلی
+   - مناسب برای حرکات سینمایی
+
+3. **کاتمول-روم (Catmull-Rom)**:
+   - عبور از تمام نقاط
+   - نرم و طبیعی
+   - بهترین برای مسیرهای پیچیده
+
+═══════════════════════════════════════════
+بخش نهم: نمای دوربین (src/cinematic/CameraShot.ts)
+═══════════════════════════════════════════
+
+کلاس CameraShot:
+
+وظیفه: تعریف یک نمای سینمایی.
+
+ساختار:
+- id: string
+- type: ShotType
+- position: Vec3
+- lookAt: Vec3
+- fov: number
+- duration: number
+- path: CameraPath | null
+- effects: ShotEffect[]
+- dialogues: DialogueLine[]
+- audio: AudioCue[]
+- transitionIn: TransitionType
+- transitionOut: TransitionType
+
+متدها:
+- constructor(config: ShotConfig)
+- init(): void
+- update(dt: number): void
+- getCameraPosition(): Vec3
+- getCameraLookAt(): Vec3
+- getCameraFOV(): number
+- getDuration(): number
+- getEffects(): ShotEffect[]
+- getDialogues(): DialogueLine[]
+- isFinished(): boolean
+- dispose(): void
+
+انواع نما:
+
+1. **EstablishingShot** (نمای معرف):
+   - نمای باز از شهر
+   - نمایش محیط
+   - معمولاً اول کات‌سین
+   - حرکت آرام
+
+2. **CloseUpShot** (نمای نزدیک):
+   - تمرکز بر صورت شخصیت
+   - نمایش احساسات
+   - دیالوگ‌های مهم
+
+3. **WideShot** (نمای باز):
+   - نمایش جمعیت
+   - نمایش پرچم
+   - حماسی
+
+4. **TrackingShot** (نمای تعقیبی):
+   - دنبال کردن کاراکتر
+   - حرکت در خیابان
+   - پویا
+
+5. **CraneShot** (نمای جرثقیل):
+   - حرکت عمودی
+   - از بالا به پایین یا برعکس
+   - دراماتیک
+
+6. **DollyShot** (نمای دولی):
+   - حرکت به جلو یا عقب
+   - زوم فیزیکی
+   - تأکید
+
+7. **PanShot** (نمای چرخشی):
+   - چرخش افقی
+   - نمایش محیط
+   - آرام
+
+8. **TiltShot** (نمای شیبدار):
+   - چرخش عمودی
+   - از زمین به آسمان
+   - دراماتیک
+
+9. **ZoomShot** (نمای زوم):
+   - زوم با تغییر فاصله کانونی
+   - سریع یا آرام
+   - تأکید
+
+10. **OrbitShot** (نمای مداری):
+    - چرخش دور سوژه
+    - ۳۶۰ درجه
+    - حماسی
+
+11. **FollowShot** (نمای دنبال‌کننده):
+    - دنبال کردن کاراکتر از پشت
+    - سوم‌شخص
+    - پویا
+
+12. **POVShot** (نمای اول‌شخص):
+    - از دید کاراکتر
+    - غوطه‌وری
+    - ترسناک یا هیجان‌انگیز
+
+13. **OverShoulderShot** (نمای از روی شانه):
+    - برای دیالوگ
+    - دو شخصیت
+    - سینمایی
+
+14. **DroneShot** (نمای پهپاد):
+    - از بالا
+    - حرکت آزاد
+    - نمایش شهر
+
+15. **StaticShot** (نمای ثابت):
+    - بدون حرکت
+    - تمرکز بر دیالوگ
+    - ساده
+
+═══════════════════════════════════════════
+بخش دهم: ترنزیشن‌ها (src/cinematic/transitions/)
+═══════════════════════════════════════════
+
+کلاس پایه CameraTransition:
+- type: TransitionType
+- duration: number
+- progress: number
+- isActive: boolean
+
+متدها:
+- start(): void
+- update(dt: number): void
+- isFinished(): boolean
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+### 1. FadeTransition (محو شدن):
+- سیاه شدن تدریجی
+- سپس روشن شدن
+- مناسب برای تغییر زمان
+- مدت: ۱.۵ ثانیه
+
+### 2. CutTransition (برش):
+- تعویض فوری
+- بدون ترنزیشن
+- مناسب برای ریتم سریع
+- مدت: ۰ ثانیه
+
+### 3. DissolveTransition (حل شدن):
+- ترکیب دو تصویر
+- محو شدن تدریجی
+- مناسب برای خاطرات
+- مدت: ۲ ثانیه
+
+### 4. WipeTransition (پاک شدن):
+- حرکت یک خط
+- پاک کردن تصویر قبلی
+- مناسب برای تغییر مکان
+- مدت: ۱ ثانیه
+
+### 5. MatchCutTransition (برش تطبیقی):
+- تطبیق شکل دو تصویر
+- مثلاً: پرچم → پارچه
+- بسیار سینمایی
+- مدت: ۰.۵ ثانیه
+
+### 6. JumpCutTransition (برش پرشی):
+- برش سریع با پرش زمانی
+- مناسب برای مونتاژ
+- مدت: ۰ ثانیه
+
+### 7. WhipPanTransition (چرخش شلاقی):
+- چرخش سریع دوربین
+- محو شدن حرکتی
+- پرانرژی
+- مدت: ۰.۳ ثانیه
+
+### 8. IrisTransition (دیافراگم):
+- باز و بسته شدن دایره‌ای
+- مناسب برای شروع/پایان
+- کلاسیک
+- مدت: ۱ ثانیه
+
+### 9. LumaTransition (روشنایی):
+- ترنزیشن بر اساس روشنایی
+- نقاط روشن اول محو می‌شوند
+- هنری
+- مدت: ۱.۵ ثانیه
+
+### 10. MontageTransition (مونتاژ):
+- ترکیب چند تصویر سریع
+- مناسب برای خلاصه‌سازی
+- پرانرژی
+- مدت: ۰.۵ ثانیه
+
+═══════════════════════════════════════════
+بخش یازدهم: افکت‌های دوربین (src/cinematic/CameraEffects.ts)
+═══════════════════════════════════════════
+
+کلاس CameraEffects:
+
+وظیفه: مدیریت تمام افکت‌های سینمایی.
+
+ساختار:
+- depthOfField: DepthOfField
+- lensFlare: LensFlare
+- vignette: Vignette
+- filmGrain: FilmGrain
+- motionBlur: MotionBlur
+- colorGrading: ColorGrading
+- slowMotion: SlowMotion
+- activeEffects: Set<string>
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number, camera: CameraRig): void
+- render(renderPass: GPURenderPassEncoder): void
+- enableEffect(effectName: string): void
+- disableEffect(effectName: string): void
+- setEffectParams(effectName: string, params: Record<string, number>): void
+- isEffectActive(effectName: string): boolean
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش دوازدهم: عمق میدان (src/cinematic/DepthOfField.ts)
+═══════════════════════════════════════════
+
+کلاس DepthOfField:
+
+وظیفه: شبیه‌سازی عمق میدان دوربین.
+
+ساختار:
+- focusDistance: number
+- focalLength: number
+- aperture: number
+- maxBlur: number
+- focusTarget: Vec3 | null
+- isAutoFocus: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number, camera: CameraRig): void
+  - به‌روزرسانی فاصله فوکوس
+  - فوکوس خودکار روی سوژه
+- setFocusDistance(distance: number): void
+- setFocusTarget(target: Vec3): void
+- setAutoFocus(enabled: boolean): void
+- setAperture(aperture: number): void
+- render(renderPass: GPURenderPassEncoder): void
+  - اعمال بلور بر اساس عمق
+- dispose(): void
+
+الگوریتم عمق میدان:
+1. محاسبه عمق هر پیکسل
+2. مقایسه با فاصله فوکوس
+3. اعمال بلور بر اساس اختلاف
+4. بلور بیشتر برای دورتر/نزدیک‌تر
+
+═══════════════════════════════════════════
+بخش سیزدهم: لنز فلر (src/cinematic/LensFlare.ts)
+═══════════════════════════════════════════
+
+کلاس LensFlare:
+
+وظیفه: شبیه‌سازی لنز فلر.
+
+ساختار:
+- intensity: number
+- threshold: number
+- ghosts: FlareGhost[]
+- lightSources: Vec3[]
+
+کلاس FlareGhost:
+- position: Vec2
+- size: number
+- color: Vec3
+- opacity: number
+- texture: Texture
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number, camera: CameraRig): void
+  - محاسبه موقعیت منابع نور
+  - به‌روزرسانی شبح‌ها
+- addLightSource(position: Vec3): void
+- removeLightSource(position: Vec3): void
+- setIntensity(intensity: number): void
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+منابع لنز فلر:
+- ماه
+- چراغ‌های خیابان
+- رعد و برق
+- پنجره‌های روشن
+
+═══════════════════════════════════════════
+بخش چهاردهم: وینیت (src/cinematic/Vignette.ts)
+═══════════════════════════════════════════
+
+کلاس Vignette:
+
+وظیفه: تیرگی گوشه‌های تصویر.
+
+ساختار:
+- intensity: number
+- radius: number
+- softness: number
+- color: Vec3
+- isActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number): void
+- setIntensity(intensity: number): void
+- setRadius(radius: number): void
+- setSoftness(softness: number): void
+- setColor(color: Vec3): void
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+استفاده‌ها:
+- تمرکز بر مرکز تصویر
+- حس سینمایی
+- درام در صحنه‌های تاریک
+- ترس در صحنه‌های ترسناک
+
+═══════════════════════════════════════════
+بخش پانزدهم: دانه فیلم (src/cinematic/FilmGrain.ts)
+═══════════════════════════════════════════
+
+کلاس FilmGrain:
+
+وظیفه: افزودن نویز فیلم.
+
+ساختار:
+- intensity: number
+- size: number
+- luminanceJitter: number
+- isActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number): void
+  - تولید نویز تصادفی
+- setIntensity(intensity: number): void
+- setSize(size: number): void
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش شانزدهم: محو حرکتی (src/cinematic/MotionBlur.ts)
+═══════════════════════════════════════════
+
+کلاس MotionBlur:
+
+وظیفه: شبیه‌سازی محو حرکتی.
+
+ساختار:
+- intensity: number
+- samples: number
+- maxVelocity: number
+- isActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number, camera: CameraRig): void
+  - محاسبه سرعت دوربین
+  - تنظیم شدت بلور
+- setIntensity(intensity: number): void
+- setSamples(samples: number): void
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+استفاده‌ها:
+- حرکات سریع دوربین
+- اسلوموشن
+- چرخش‌های سریع
+
+═══════════════════════════════════════════
+بخش هفدهم: رنگ‌بندی (src/cinematic/ColorGrading.ts)
+═══════════════════════════════════════════
+
+کلاس ColorGrading:
+
+وظیفه: تنظیم رنگ تصویر.
+
+ساختار:
+- contrast: number
+- saturation: number
+- temperature: number
+- tint: number
+- shadows: Vec3
+- highlights: Vec3
+- lift: Vec3
+- gamma: Vec3
+- gain: Vec3
+- isActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- update(dt: number): void
+- setContrast(contrast: number): void
+- setSaturation(saturation: number): void
+- setTemperature(temperature: number): void
+- setTint(tint: number): void
+- setShadows(color: Vec3): void
+- setHighlights(color: Vec3): void
+- applyPreset(preset: ColorPreset): void
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+پیش‌تنظیم‌های رنگی:
+
+1. **شب سرد**:
+   - کنتراست: ۱.۲
+   - اشباع: ۰.۸
+   - دما: -۱۰ (آبی)
+   - سایه‌ها: آبی تیره
+
+2. **حماسی**:
+   - کنتراست: ۱.۱
+   - اشباع: ۱.۱
+   - دما: +۵ (گرم)
+   - هایلایت‌ها: طلایی
+
+3. **غم‌انگیز**:
+   - کنتراست: ۰.۹
+   - اشباع: ۰.۷
+   - دما: -۵
+   - سایه‌ها: خاکستری
+
+4. **خاطره**:
+   - کنتراست: ۰.۸
+   - اشباع: ۰.۶
+   - دما: +۱۰ (سپیا)
+   - وینیت قوی
+
+5. **طوفان**:
+   - کنتراست: ۱.۳
+   - اشباع: ۰.۹
+   - دما: -۱۵
+   - سایه‌ها: سبز تیره
+
+═══════════════════════════════════════════
+بخش هجدهم: اسلوموشن (src/cinematic/SlowMotion.ts)
+═══════════════════════════════════════════
+
+کلاس SlowMotion:
+
+وظیفه: مدیریت حرکت آهسته.
+
+ساختار:
+- factor: number (۰.۲۵ تا ۱)
+- targetFactor: number
+- transitionTime: number
+- isActive: boolean
+- maxDuration: number
+- elapsed: number
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number): void
+  - انتقال نرم به فاکتور هدف
+  - بررسی مدت
+- setFactor(factor: number): void
+  - تنظیم سرعت
+- getTimeScale(): number
+  - ضریب زمان برای بازی
+- isActive(): boolean
+- start(factor: number, duration: number): void
+- stop(): void
+- dispose(): void
+
+استفاده‌ها:
+- لحظات دراماتیک
+- پرچم در باد
+- انفجار دوردست
+- شروع شعار
+
+═══════════════════════════════════════════
+بخش نوزدهم: لترباکس (src/cinematic/Letterbox.ts)
+═══════════════════════════════════════════
+
+کلاس Letterbox:
+
+وظیفه: نمایش نوارهای سیاه سینمایی.
+
+ساختار:
+- height: number (نسبت به ارتفاع صفحه)
+- targetHeight: number
+- transitionSpeed: number
+- isActive: boolean
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number): void
+  - انتقال نرم ارتفاع
+- show(): void
+  - نمایش نوارها
+- hide(): void
+  - پنهان کردن نوارها
+- setHeight(height: number): void
+- render(renderPass: GPURenderPassEncoder): void
+  - رندر دو مستطیل سیاه
+- isActive(): boolean
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیستم: کات‌سین‌های اپیزود ۱
+═══════════════════════════════════════════
+
+فایل Episode01Cutscenes.ts:
+
+### کات‌سین ۱.۱: «شروع جنگ»
+- مدت: ۴۵ ثانیه
+- نماها:
+  1. **EstablishingShot**: شهر در شب، آرام
+     - مدت: ۵ ثانیه
+     - حرکت: آرام به جلو
+     - صدا: سکوت، صدای شهر
+  2. **WideShot**: آسمان شب
+     - مدت: ۳ ثانیه
+     - حرکت: ثابت
+     - صدا: سکوت
+  3. **CloseUpShot**: صورت سارا پشت پنجره
+     - مدت: ۴ ثانیه
+     - حرکت: زوم آرام
+     - صدا: صدای نفس
+  4. **POVShot**: از پنجره سارا، آسمان
+     - مدت: ۳ ثانیه
+     - حرکت: ثابت
+     - صدا: صدای انفجار اول
+  5. **ShakeShot**: لرزش دوربین با انفجار
+     - مدت: ۲ ثانیه
+     - حرکت: لرزش شدید
+     - صدا: انفجار
+  6. **CloseUpShot**: چشمان سارا، ترسیده
+     - مدت: ۳ ثانیه
+     - حرکت: زوم سریع
+     - صدا: ضربان قلب
+  7. **WideShot**: شهر، نورهای انفجار در آسمان
+     - مدت: ۵ ثانیه
+     - حرکت: پن آرام
+     - صدا: آژیر
+  8. **TrackingShot**: سارا از خانه بیرون می‌دود
+     - مدت: ۶ ثانیه
+     - حرکت: دنبال کردن
+     - صدا: قدم‌ها، نفس
+  9. **WideShot**: خیابان پر از مردم
+     - مدت: ۵ ثانیه
+     - حرکت: جرثقیل بالا
+     - صدا: همهمه
+  10. **CloseUpShot**: پرچم در دست یک نفر
+     - مدت: ۴ ثانیه
+     - حرکت: زوم
+     - صدا: موسیقی شروع
+  11. **WideShot**: میدان اصلی، مردم جمع می‌شوند
+     - مدت: ۵ ثانیه
+     - حرکت: پهپاد
+     - صدا: موسیقی اوج
+
+### کات‌سین ۱.۲: «اولین پرچم»
+- مدت: ۳۰ ثانیه
+- نماها:
+  1. **MediumShot**: سارا در خیابان
+  2. **TrackingShot**: سارا به سمت پرچم می‌رود
+  3. **CloseUpShot**: دست سارا، میله پرچم
+  4. **OverShoulderShot**: سارا پرچم را برمی‌دارد
+  5. **WideShot**: سارا با پرچم، مردم نگاه می‌کنند
+  6. **OrbitShot**: چرخش دور سارا با پرچم
+  7. **CraneShot**: بالا رفتن، نمایش جمعیت
+
+### کات‌سین ۱.۳: «اولین شعار»
+- مدت: ۴۰ ثانیه
+- نماها:
+  1. **WideShot**: جمعیت در میدان
+  2. **CloseUpShot**: صورت‌های مختلف مردم
+  3. **MediumShot**: سارا پرچم را بالا می‌گیرد
+  4. **CloseUpShot**: دهان سارا، شروع شعار
+  5. **WideShot**: جمعیت تکرار می‌کنند
+  6. **CraneShot**: بالا رفتن، نمایش جمعیت بزرگ
+  7. **DroneShot**: از بالا، جمعیت و پرچم
+  8. **SlowMotion**: پرچم در باد، اسلوموشن
+  9. **WideShot**: پایان، سکوت، سپس صدای مردم
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: کات‌سین‌های اپیزود ۲ تا ۱۰
+═══════════════════════════════════════════
+
+### اپیزود ۲: «اولین پرچم»
+- کات‌سین ۲.۱: «ملاقات با حاج‌رضا»
+- کات‌سین ۲.۲: «داستان جنگ اول» (فلش‌بک)
+- کات‌سین ۲.۳: «پرچم ۴ متری»
+
+### اپیزود ۳: «خیابان‌های بیدار»
+- کات‌سین ۳.۱: «معرفی مهدی»
+- کات‌سین ۳.۲: «انفجار نزدیک»
+- کات‌سین ۳.۳: «نجات خانواده»
+
+### اپیزود ۴: «باران و پرچم»
+- کات‌سین ۴.۱: «معرفی فاطمه»
+- کات‌سین ۴.۲: «شروع باران»
+- کات‌سین ۴.۳: «پرچم در باران»
+
+### اپیزود ۵: «۴۰۰ شهر»
+- کات‌سین ۵.۱: «معرفی یوسف»
+- کات‌سین ۵.۲: «اسکیت با پرچم»
+- کات‌سین ۵.۳: «اتصال شهرها»
+
+### اپیزود ۶: «سقوط و برخاستن»
+- کات‌سین ۶.۱: «بحران روحیه»
+- کات‌سین ۶.۲: «معرفی دکتر نوری»
+- کات‌سین ۶.۳: «بازگرداندن امید»
+
+### اپیزود ۷: «شب دویستم»
+- کات‌سین ۷.۱: «آماده‌سازی»
+- کات‌سین ۷.۲: «پرچم ۵۰ متری»
+- کات‌سین ۷.۳: «شب دویستم» (بزرگترین کات‌سین)
+
+### اپیزود ۸: «علم بر زمین نمی‌ماند»
+- کات‌سین ۸.۱: «آخرین روز»
+- کات‌سین ۸.۲: «حفظ پرچم»
+- کات‌سین ۸.۳: «پایان جنگ»
+
+### اپیزود ۹: «خاطره‌ها»
+- کات‌سین ۹.۱: «بازگشت»
+- کات‌سین ۹.۲: «دیدار مجدد»
+- کات‌سین ۹.۳: «میراث»
+
+### اپیزود ۱۰: «فردا»
+- کات‌سین ۱۰.۱: «نسل بعد»
+- کات‌سین ۱۰.۲: «پرچم همچنان بالاست»
+- کات‌سین ۱۰.۳: «پایان‌بندی الف»
+- کات‌سین ۱۰.۴: «پایان‌بندی ب»
+- کات‌سین ۱۰.۵: «پایان‌بندی ج»
+- کات‌سین ۱۰.۶: «پایان‌بندی مخفی»
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: کات‌سین‌های شخصیتی (src/cinematic/content/CharacterCutscenes.ts)
+═══════════════════════════════════════════
+
+### کات‌سین سارا: «دختر مدرسه‌ای»
+- مدت: ۲۰ ثانیه
+- نماها:
+  1. سارا در کلاس درس
+  2. زنگ مدرسه
+  3. سارا به خیابان می‌آید
+  4. اولین برخورد با واقعیت جنگ
+
+### کات‌سین حاج‌رضا: «جنگ اول»
+- مدت: ۳۰ ثانیه
+- نماها:
+  1. حاج‌رضا در خیابان
+  2. فلش‌بک به جنگ اول (رنگ سپیا)
+  3. بازگشت به حال
+  4. نگاه حاج‌رضا به پرچم
+
+### کات‌سین مهدی: «آتش‌نشان»
+- مدت: ۲۵ ثانیه
+- نماها:
+  1. ایستگاه آتش‌نشانی
+  2. آژیر
+  3. مهدی سوار ماشین می‌شود
+  4. حرکت به سمت آتش
+
+### کات‌سین فاطمه: «معلم»
+- مدت: ۲۵ ثانیه
+- نماها:
+  1. کلاس درس فاطمه
+  2. بمباران
+  3. فاطمه بچه‌ها را جمع می‌کند
+  4. فاطمه در خیابان
+
+### کات‌سین یوسف: «اسکیت‌باز»
+- مدت: ۲۰ ثانیه
+- نماها:
+  1. یوسف در پارک
+  2. صدای انفجار
+  3. یوسف اسکیت برمی‌دارد
+  4. حرکت به سمت خیابان
+
+### کات‌سین دکتر نوری: «روانشناس»
+- مدت: ۳۰ ثانیه
+- نماها:
+  1. مطب دکتر نوری
+  2. تماس تلفنی
+  3. دکتر نوری به خیابان می‌آید
+  4. مونولوگ شبانه
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: کات‌سین‌های رویدادی (src/cinematic/content/EventCutscenes.ts)
+═══════════════════════════════════════════
+
+### کات‌سین «انفجار»
+- مدت: ۱۰ ثانیه
+- نماها:
+  1. آسمان، نور موشک
+  2. لرزش دوربین
+  3. انفجار در دوردست
+  4. واکنش مردم
+
+### کات‌سین «باران اول»
+- مدت: ۱۵ ثانیه
+- نماها:
+  1. آسمان ابری
+  2. اولین قطرات
+  3. مردم به آسمان نگاه می‌کنند
+  4. باران شدید می‌شود
+
+### کات‌سین «رعد و برق»
+- مدت: ۸ ثانیه
+- نماها:
+  1. آسمان تاریک
+  2. فلش رعد و برق
+  3. روشن شدن شهر
+  4. صدای رعد
+
+### کات‌سین «شروع شعار»
+- مدت: ۲۰ ثانیه
+- نماها:
+  1. سکوت جمعیت
+  2. یک نفر شروع می‌کند
+  3. دیگران ملحق می‌شوند
+  4. جمعیت یکصدا
+
+### کات‌سین «پرچم بالا می‌رود»
+- مدت: ۱۵ ثانیه
+- نماها:
+  1. پرچم روی زمین
+  2. دست‌ها آن را بلند می‌کنند
+  3. پرچم بالا می‌رود
+  4. اسلوموشن، پرچم در اوج
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: کات‌سین‌های پایان‌بندی (src/cinematic/content/EndingCutscenes.ts)
+═══════════════════════════════════════════
+
+### کات‌سین پایان الف: «علم بر زمین نمی‌ماند»
+- مدت: ۶۰ ثانیه
+- نماها:
+  1. **EstablishingShot**: شهر در سپیده‌دم
+  2. **WideShot**: میدان اصلی، پرچم بالاست
+  3. **CraneShot**: بالا رفتن، نمایش جمعیت
+  4. **CloseUpShot**: صورت‌های مردم، خسته اما شاد
+  5. **CloseUpShot**: دست‌ها، پرچم را نگه داشته‌اند
+  6. **WideShot**: خورشید طلوع می‌کند
+  7. **DroneShot**: از بالا، شهر و پرچم
+  8. **CloseUpShot**: سارا، لبخند
+  9. **WideShot**: مردم به خانه‌هایشان برمی‌گردند
+  10. **FinalShot**: پرچم در باد، تنها، اما استوار
+- موسیقی: ارکستر کامل، اوج حماسی
+- متن پایانی: "این علم بر زمین نمی‌ماند"
+
+### کات‌سین پایان ب: «شب‌های روشن»
+- مدت: ۴۵ ثانیه
+- نماها:
+  1. **EstablishingShot**: شهر، صبح
+  2. **MediumShot**: مردم در خیابان، زندگی عادی
+  3. **CloseUpShot**: پرچم در یک پنجره
+  4. **WideShot**: بچه‌ها به مدرسه می‌روند
+  5. **CloseUpShot**: سارا، کتاب در دست
+  6. **FinalShot**: آسمان، ستاره‌ها محو می‌شوند
+- موسیقی: آرام، امیدوارانه
+- متن پایانی: "شب‌ها تمام شدند، اما خاطره‌ها باقی‌اند"
+
+### کات‌سین پایان ج: «خاطره‌ها»
+- مدت: ۴۵ ثانیه
+- نماها:
+  1. **EstablishingShot**: شهر، غروب
+  2. **WideShot**: میدان خالی
+  3. **CloseUpShot**: پرچم روی زمین
+  4. **MediumShot**: سارا، تنها، به پرچم نگاه می‌کند
+  5. **CloseUpShot**: دست سارا، پرچم را برمی‌دارد
+  6. **FinalShot**: سارا با پرچم، دور می‌شود
+- موسیقی: غم‌انگیز، اما امیدوارانه
+- متن پایانی: "جنگ تمام شد، اما ما فراموش نمی‌کنیم"
+
+### کات‌سین پایان مخفی: «۲۰۱ شب»
+- مدت: ۹۰ ثانیه
+- نماها:
+  1. **EstablishingShot**: شهر، شب ۲۰۱
+  2. **WideShot**: میدان، یک نفر تنها
+  3. **CloseUpShot**: سارا، پیرتر
+  4. **MediumShot**: سارا پرچم قدیمی را باز می‌کند
+  5. **CloseUpShot**: پرچم، پاره اما با افتخار
+  6. **FlashbackMontage**: خاطرات ۲۰۰ شب
+  7. **WideShot**: مردم یکی‌یکی می‌آیند
+  8. **CraneShot**: جمعیت بزرگ می‌شود
+  9. **FinalShot**: پرچم دوباره بالاست، شب ۲۰۱
+- موسیقی: ترکیب تمام تم‌ها
+- متن پایانی: "هر شب، یک یادگاری. هر یادگاری، یک امید."
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: کات‌سین شروع و پایان (src/cinematic/content/IntroOutro.ts)
+═══════════════════════════════════════════
+
+### کات‌سین شروع بازی:
+- مدت: ۳۰ ثانیه
+- نماها:
+  1. **FadeIn**: سیاهی به شهر
+  2. **EstablishingShot**: شهر در شب، آرام
+  3. **CloseUpShot**: پرچم ایران، در باد
+  4. **WideShot**: میدان اصلی، خالی
+  5. **Text**: "علم‌دار"
+  6. **Text**: "۲۰۰ شب حماسه"
+  7. **FadeOut**: سیاهی
+- موسیقی: تم اصلی، آرام
+
+### کات‌سین پایان بازی (بعد از تیتراژ):
+- مدت: ۱۵ ثانیه
+- نماها:
+  1. **FadeIn**: سیاهی به پرچم
+  2. **CloseUpShot**: پرچم در باد
+  3. **Text**: "برای همه کسانی که ایستادند"
+  4. **FadeOut**: سیاهی
+- موسیقی: تم اصلی، پیانو
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: صداهای سینمایی (src/audio/CinematicAudio.ts)
+═══════════════════════════════════════════
+
+کلاس CinematicAudio:
+
+وظیفه: مدیریت صداهای کات‌سین.
+
+ساختار:
+- musicPlayer: MusicPlayer
+- sfxPlayer: SFXPlayer
+- dialoguePlayer: DialoguePlayer
+- ambientDuck: GainNode
+
+متدها:
+- constructor(audioManager: AudioManager)
+- startCutscene(): void
+  - کاهش صدای محیط
+  - شروع موسیقی کات‌سین
+- endCutscene(): void
+  - بازگرداندن صدای محیط
+  - توقف موسیقی
+- playMusic(trackId: string): void
+- playSFX(sfxId: string): void
+- playDialogue(line: DialogueLine): void
+- stopAll(): void
+- dispose(): void
+
+موسیقی کات‌سین‌ها:
+- تم اصلی (برای شروع و پایان)
+- تم حماسی (برای صحنه‌های جمعیت)
+- تم غم‌انگیز (برای صحنه‌های احساسی)
+- تم ترس (برای صحنه‌های انفجار)
+- تم امید (برای صحنه‌های پایانی)
+
+═══════════════════════════════════════════
+بخش بیست‌وهفتم: رابط کاربری سینمایی (src/cinematic/CinematicUI.ts)
+═══════════════════════════════════════════
+
+کلاس CinematicUI:
+
+وظیفه: مدیریت رابط کاربری کات‌سین.
+
+ساختار:
+- letterbox: Letterbox
+- subtitles: SubtitleRenderer
+- skipIndicator: SkipIndicator
+- chapterTitle: ChapterTitle
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- show(): void
+  - نمایش لترباکس
+  - آماده‌سازی زیرنویس
+- hide(): void
+  - پنهان کردن لترباکس
+- showSubtitle(text: string, speaker: string): void
+  - نمایش زیرنویس
+- hideSubtitle(): void
+- showSkipIndicator(): void
+  - "برای رد کردن، کلیک کنید"
+- hideSkipIndicator(): void
+- showChapterTitle(title: string): void
+  - نمایش عنوان فصل
+- update(dt: number): void
+- dispose(): void
+
+طراحی زیرنویس:
+- پایین صفحه
+- فونت خوانا
+- سایه مشکی
+- نام گوینده با رنگ
+- جهت راست به چپ
+- پشتیبانی از فارسی
+
+طراحی نشانگر رد کردن:
+- گوشه پایین-راست
+- "کلیک یا Space برای رد کردن"
+- نیمه‌شفاف
+- بعد از ۱ ثانیه ظاهر شود
+
+═══════════════════════════════════════════
+بخش بیست‌وهشتم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن cinematicManager: CinematicManager
+   - در init(): مقداردهی اولیه
+   - در update(): cinematicManager.update()
+   - در render(): cinematicManager.render()
+   - تعلیق گیم‌پلی در حین کات‌سین
+
+2. در src/main.ts:
+   - ساخت CinematicManager
+   - پخش کات‌سین شروع در ابتدای بازی
+   - اضافه کردن کنترل‌های جدید:
+     - کلیک یا Space: رد کردن کات‌سین
+     - Esc: توقف موقت کات‌سین
+
+3. در src/renderer/WebGPURenderer.ts:
+   - اضافه کردن پس‌پردازش‌های سینمایی
+   - اضافه کردن لترباکس
+   - اضافه کردن زیرنویس
+
+4. در src/dialogue/DialogueManager.ts:
+   - اتصال دیالوگ‌ها به کات‌سین‌ها
+   - نمایش زیرنویس در کات‌سین
+
+5. في src/narrative/NarrativeManager.ts:
+   - پخش کات‌سین در شروع اپیزود
+   - پخش کات‌سین در پایان اپیزود
+   - پخش کات‌سین در رویدادهای مهم
+
+6. در src/mission/MissionManager.ts:
+   - پخش کات‌سین در تکمیل مأموریت‌های اصلی
+   - پخش کات‌سین در شروع مأموریت‌های خاص
+
+7. در src/audio/AudioManager.ts:
+   - کاهش صدای محیط در کات‌سین
+   - پخش موسیقی کات‌سین
+
+═══════════════════════════════════════════
+بخش بیست‌ونهم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام کات‌سین‌ها قابل رد کردن باشند (مگر موارد خاص)
+2. انیمیشن دوربین نرم و بدون پرش
+3. فریم‌ریت در کات‌سین حداقل ۳۰ فریم
+4. پس‌پردازش‌ها بهینه شوند
+5. زیرنویس‌ها فارسی و راست به چپ
+6. لترباکس با انیمیشن نرم
+7. بدون "any" و "@ts-ignore"
+8. تایپ‌های کامل TypeScript
+9. هر فایل حداکثر ۵۰۰ خط
+10. کامنت‌ها به فارسی
+11. مدیریت حافظه: کش کردن مسیرهای دوربین
+12. صداها پروسیجرال تولید شوند
+
+═══════════════════════════════════════════
+بخش سی‌ام: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. کات‌سین شروع پخش شود:
+   - شهر در شب
+   - پرچم در باد
+   - عنوان بازی
+   - موسیقی ملایم
+2. با کلیک یا Space، کات‌سین رد شود
+3. گیم‌پلی شروع شود
+4. در نقاط مشخص، کات‌سین پخش شود:
+   - لترباکس نمایش داده شود
+   - دوربین سینمایی حرکت کند
+   - دیالوگ با زیرنویس باشد
+   - افکت‌ها اعمال شوند
+5. با کلیک، کات‌سین رد شود
+6. بعد از کات‌سین، گیم‌پلی ادامه یابد
+7. ترنزیشن‌ها نرم باشند
+8. عمق میدان در نماهای نزدیک کار کند
+9. وینیت در صحنه‌های دراماتیک باشد
+10. اسلوموشن در لحظات خاص کار کند
+11. همه چیز روان با ۳۰+ فریم
+12. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

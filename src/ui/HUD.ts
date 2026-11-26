@@ -45,7 +45,14 @@ export class HUD {
   private readonly episodeBtn: HTMLButtonElement;
   private readonly missionsBtn: HTMLButtonElement;
   private readonly missionMapBtn: HTMLButtonElement;
+  private readonly calendarBtn: HTMLButtonElement;
+  private readonly cityMapBtn: HTMLButtonElement;
+  private readonly settingsBtn: HTMLButtonElement;
+  private readonly helpBtn: HTMLButtonElement;
   private readonly weatherMetaEl: HTMLDivElement;
+  private readonly topLeftEl: HTMLDivElement;
+  private readonly minimapWrapEl: HTMLDivElement;
+  private readonly bottomRightEl: HTMLDivElement;
 
   private lastFpsUpdate = 0;
   private lastMapUpdate = 0;
@@ -108,18 +115,37 @@ export class HUD {
     this.missionsBtn = document.createElement('button');
     this.missionsBtn.type = 'button';
     this.missionsBtn.className = 'hud-narrative-btn';
-    this.missionsBtn.textContent = '⭐ مأموریت‌ها (M)';
+    this.missionsBtn.textContent = '⭐ مأموریت‌ها (L)';
 
     this.missionMapBtn = document.createElement('button');
     this.missionMapBtn.type = 'button';
     this.missionMapBtn.className = 'hud-narrative-btn';
-    this.missionMapBtn.textContent = '🗺 نقشه (K)';
+    this.missionMapBtn.textContent = '🗺 نقشه مأموریت (K)';
 
-    narrativeBar.appendChild(this.episodeBtn);
-    narrativeBar.appendChild(this.journalBtn);
-    narrativeBar.appendChild(this.relBtn);
-    narrativeBar.appendChild(this.missionsBtn);
-    narrativeBar.appendChild(this.missionMapBtn);
+    this.calendarBtn = document.createElement('button');
+    this.calendarBtn.type = 'button';
+    this.calendarBtn.className = 'hud-narrative-btn';
+    this.calendarBtn.textContent = '📅 تقویم ۲۰۰ شب (N)';
+
+    this.cityMapBtn = document.createElement('button');
+    this.cityMapBtn.type = 'button';
+    this.cityMapBtn.className = 'hud-narrative-btn';
+    this.cityMapBtn.textContent = '🏙 نقشه شهر (M)';
+
+    this.settingsBtn = document.createElement('button');
+    this.settingsBtn.type = 'button';
+    this.settingsBtn.className = 'hud-narrative-btn';
+    this.settingsBtn.textContent = '⚙️ تنظیمات (O)';
+
+    this.helpBtn = document.createElement('button');
+    this.helpBtn.type = 'button';
+    this.helpBtn.className = 'hud-narrative-btn';
+    this.helpBtn.textContent = '❓ راهنما (H)';
+
+    narrativeBar.append(
+      this.episodeBtn, this.calendarBtn, this.cityMapBtn, this.journalBtn,
+      this.relBtn, this.missionsBtn, this.missionMapBtn, this.settingsBtn, this.helpBtn
+    );
 
     this.weatherMetaEl = document.createElement('div');
     this.weatherMetaEl.className = 'hud-weather-meta';
@@ -151,6 +177,7 @@ export class HUD {
     // گوشه بالا-چپ: نرخ فریم و موتور گرافیکی
     const topLeft = document.createElement('div');
     topLeft.className = 'hud-top-left';
+    this.topLeftEl = topLeft;
 
     this.fpsValueEl = document.createElement('span');
     this.fpsValueEl.className = 'hud-fps-value';
@@ -166,6 +193,7 @@ export class HUD {
     // گوشه پایین-چپ: مینی‌مپ زنده شهر، خیابان‌ها، ساختمان‌ها و موقعیت بازیکن
     const minimapWrap = document.createElement('div');
     minimapWrap.className = 'hud-minimap-wrap';
+    this.minimapWrapEl = minimapWrap;
 
     this.minimapCanvas = document.createElement('canvas');
     this.minimapCanvas.className = 'hud-minimap-canvas';
@@ -177,12 +205,13 @@ export class HUD {
     // گوشه پایین-راست: راهنمای کنترل‌ها
     const bottomRight = document.createElement('div');
     bottomRight.className = 'hud-bottom-right';
+    this.bottomRightEl = bottomRight;
 
     const controlLines = [
       'WASD: حرکت | Shift/Ctrl: دویدن | Space: پرش/دیالوگ | Q: پرچم | E: گفتگو',
-      'M: مأموریت‌ها | L: ژورنال مأموریت | K: نقشه مأموریت | Tab: ردیاب اهداف | J/R: خاطرات و روابط',
-      'C/G: دوربین | T: کاراکتر | F1-F4: جمعیت و شعار | F5-F9: آب‌وهوا',
-      '۱ تا ۵: شدت باد | V: جهت باد | U/۸/۹/۰: صدا',
+      'N: تقویم ۲۰۰ شب | Tab+N: خلاصه شب | J: ژورنال خاطرات | M: نقشه شهر | R: روابط',
+      'L: مأموریت‌ها | K: نقشه مأموریت | Tab: ردیاب اهداف | C/G: دوربین | T: کاراکتر',
+      'H: راهنمای کلیدها | O: تنظیمات | F1–F5: عملکرد و کیفیت | `: کنسول دیباگ | F6/F7: جمعیت',
     ];
 
     for (const text of controlLines) {
@@ -221,6 +250,21 @@ export class HUD {
   public bindMissionButtons(onMissions: () => void, onMissionMap: () => void): void {
     this.missionsBtn.onclick = onMissions;
     this.missionMapBtn.onclick = onMissionMap;
+  }
+
+  public bindPhase10Buttons(onCalendar: () => void, onCityMap: () => void): void {
+    this.calendarBtn.onclick = onCalendar;
+    this.cityMapBtn.onclick = onCityMap;
+  }
+
+  public bindSettingsButton(onSettings: () => void): void { this.settingsBtn.onclick = onSettings; }
+  public bindHelpButton(onHelp: () => void): void { this.helpBtn.onclick = onHelp; }
+
+  /** اعمال تنظیمات نمایش عناصر HUD (FPS، مینی‌مپ و راهنمای کلیدها) */
+  public applyDisplaySettings(showFps: boolean, showMinimap: boolean, showControlHints: boolean): void {
+    this.topLeftEl.style.display = showFps ? '' : 'none';
+    this.minimapWrapEl.style.display = showMinimap ? '' : 'none';
+    this.bottomRightEl.style.display = showControlHints ? '' : 'none';
   }
 
   public setWindStrength(strength: number): void {

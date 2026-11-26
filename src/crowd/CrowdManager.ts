@@ -2,6 +2,7 @@ import type { Character } from '@/character/Character';
 import CROWD_CONFIG from '@/config/crowdConfig';
 import type { Flag } from '@/entities/Flag';
 import { Vec3 } from '@/math/Vec3';
+import { CrowdOptimizer } from '@/optimization/CrowdOptimizer';
 import type { Camera } from '@/renderer/Camera';
 import { CrowdImpostorSystem } from '@/renderer/CrowdImpostorSystem';
 import type { WorldManager } from '@/world/WorldManager';
@@ -20,15 +21,6 @@ import { CrowdSpawner } from './CrowdSpawner';
 import { CrowdSystem } from './CrowdSystem';
 import type { CrowdEventType, CrowdHudSnapshot, CrowdRenderBatch } from './types';
 
-const TEST_EVENT_CYCLE: readonly CrowdEventType[] = [
-  'FLAG_RAISED',
-  'NEWS_GOOD',
-  'LEADER_ARRIVAL',
-  'EXPLOSION',
-  'RAIN_START',
-  'NEWS_BAD',
-];
-
 /**
  * مدیر مرکزی سیستم جمعیت ۱۰,۰۰۰ نفری: هماهنگ‌سازی AI، روحیه ملی، شعار جمعی، جریان شهری،
  * سطوح LOD (مدل کامل تا Impostor)، تعامل با بازیکن و پرچم و ارسال بسته Instanced به GPU
@@ -46,6 +38,7 @@ export class CrowdManager {
   public readonly interaction: CrowdInteraction;
   public readonly animation: CrowdAnimation;
   public readonly impostorSystem: CrowdImpostorSystem;
+  public readonly optimizer = new CrowdOptimizer();
 
   private readonly worldManager: WorldManager | null;
   private readonly camera: Camera;
@@ -53,9 +46,8 @@ export class CrowdManager {
   private flag: Flag | null = null;
 
   private readonly activeEvents: CrowdEvent[] = [];
+  private onCrowdEventRecorded: ((label: string, pos: Vec3) => void) | null = null;
   private showHeatmap = false;
-  private testEventIndex = 0;
-  private crowdTierIndex = 0;
   private initialized = false;
 
   // بافرهای از پیش تخصیص‌یافته برای بسته‌بندی صفر-GC داده‌های رندر در هر فریم
@@ -127,6 +119,7 @@ export class CrowdManager {
     this.flow.init();
     this.pathfinding.init();
 
+    this.optimizer.init();
     // استقرار ۵۰ نفر اولیه در میدان مرکزی و خیابان‌های اطراف
     this.spawner.spawnInitialCrowd(CROWD_CONFIG.GENERAL.INITIAL_CROWD_SIZE);
     this.initialized = true;
@@ -156,7 +149,8 @@ export class CrowdManager {
       }
     }
 
-    // هوش مصنوعی (نرخ ۱۰ بار در ثانیه داخل CrowdAI)
+    // هوش مصنوعی (نرخ ۱۰ بار در ثانیه داخل CrowdAI + برش‌دهی بهینه‌ساز)
+    this.optimizer.optimizeAI(this.crowdSystem.entities, dt);
     this.ai.update(dt, playerPos, flagPos, this.morale.globalMorale, carryingFlag);
 
     // به‌روزرسانی فیزیک حرکت، برخورد با ساختمان‌ها و SpatialHash
@@ -257,6 +251,11 @@ export class CrowdManager {
     if (event.type === 'FLAG_RAISED' || event.type === 'CHANT_START' || event.type === 'LEADER_ARRIVAL') {
       this.chant.startChant(this.chant.pickNextChant(), null, event.position, true);
     }
+    this.onCrowdEventRecorded?.(event.label, event.position);
+  }
+
+  public setOnCrowdEventRecorded(cb: (label: string, pos: Vec3) => void): void {
+    this.onCrowdEventRecorded = cb;
   }
 
   /** اتصال مستقیم رویدادهای داستانی و دیالوگ به سیستم رویدادهای جمعیت */
@@ -319,7 +318,11 @@ export class CrowdManager {
     }
   }
 
-  /** کنترل F1: روشن/خاموش کردن نقشه حرارتی تراکم جمعیت روی مینی‌مپ */
+  /** تنظیم نمایش نقشه حرارتی تراکم جمعیت روی مینی‌مپ (کلید F1 یا منوی تنظیمات) */
+  public setHeatmapVisible(visible: boolean): void {
+    this.showHeatmap = visible;
+  }
+
   public toggleHeatmap(): boolean {
     this.showHeatmap = !this.showHeatmap;
     return this.showHeatmap;
@@ -343,32 +346,24 @@ export class CrowdManager {
     return true;
   }
 
-  /** کنترل F3: چرخه افزایش/کاهش سریع جمعیت (۵۰ -> ۵۰۰ -> ۱۵۰۰ -> ۳۵۰۰ -> ۵۰) برای تست عملکرد */
-  public cycleCrowdSize(): number {
-    const tiers = [250, 1000, 2500, 5000, 80];
-    const nextTarget = tiers[this.crowdTierIndex % tiers.length];
-    this.crowdTierIndex += 1;
-    this.spawner.setTargetCrowdSize(nextTarget);
+  /** تنظیم خودکار جمعیت هدف و روحیه پایه توسط هر مرحله (اپیزود ۱ تا ۱۰) */
+  public setStageCrowdTarget(targetSize: number, initialMorale?: number): void {
+    const clampedTarget = Math.max(40, Math.min(CROWD_CONFIG.GENERAL.MAX_CROWD_SIZE, Math.round(targetSize)));
+    this.spawner.setTargetCrowdSize(clampedTarget);
+
+    if (initialMorale !== undefined) {
+      const clampedMorale = Math.max(15, Math.min(100, initialMorale));
+      this.morale.globalMorale = clampedMorale;
+    }
 
     const current = this.crowdSystem.entities.length;
     const center = this.playerCharacter ? this.playerCharacter.position : new Vec3(0, 0, 0);
-    if (nextTarget > current) {
-      this.spawner.spawnBurst(nextTarget - current, center);
-    } else if (nextTarget < current) {
-      this.spawner.despawnBurst(current - nextTarget);
+    if (clampedTarget > current) {
+      const immediateBurst = Math.min(clampedTarget - current, 280);
+      this.spawner.spawnBurst(immediateBurst, center);
+    } else if (clampedTarget < current) {
+      this.spawner.despawnBurst(current - clampedTarget);
     }
-    return this.crowdSystem.entities.length;
-  }
-
-  /** کنترل F4: اجرای نوبتی رویدادهای تستی جمعیت */
-  public triggerNextTestEvent(): CrowdEvent {
-    const type = TEST_EVENT_CYCLE[this.testEventIndex % TEST_EVENT_CYCLE.length];
-    this.testEventIndex += 1;
-    const base = this.playerCharacter ? this.playerCharacter.position : new Vec3(0, 0, 0);
-    const pos = type === 'EXPLOSION' ? new Vec3(base.x + 18, 0, base.z - 20) : base.clone();
-    const ev = new CrowdEvent(type, pos, 1.15);
-    this.triggerEvent(ev);
-    return ev;
   }
 
   /** دریافت وضعیت لحظه‌ای برای CrowdCounter، MoraleMeter و مینی‌مپ */
@@ -393,12 +388,9 @@ export class CrowdManager {
    * فرستام کالینگ، مرتب‌سازی بر اساس فاصله و بسته‌بندی در ۴ سطح LOD (۰ تا ۳۰۰ متر) + سایه (<۵۰ متر)
    */
   private buildRenderBatch(camera: Camera): void {
-    const visible = this.crowdSystem.getEntitiesInFrustum(camera);
-    if (visible.length > this.maxVis) {
-      visible.sort((a, b) => a.cameraDistSq - b.cameraDistSq);
-    }
-
-    const limit = Math.min(visible.length, this.maxVis);
+    const frustumVisible = this.crowdSystem.getEntitiesInFrustum(camera);
+    const visible = this.optimizer.update(camera.position, frustumVisible);
+    const limit = Math.min(visible.length, this.maxVis, this.optimizer.getMaxVisible());
     const d0Sq = CROWD_CONFIG.RENDERING.HIGH_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.HIGH_DETAIL_DISTANCE;
     const d1Sq = CROWD_CONFIG.RENDERING.MEDIUM_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.MEDIUM_DETAIL_DISTANCE;
     const d2Sq = CROWD_CONFIG.RENDERING.LOW_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.LOW_DETAIL_DISTANCE;
@@ -484,6 +476,7 @@ export class CrowdManager {
   }
 
   public dispose(): void {
+    this.optimizer.dispose();
     this.crowdSystem.clear();
     this.impostorSystem.dispose();
     this.activeEvents.length = 0;

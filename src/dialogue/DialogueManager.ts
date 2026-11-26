@@ -40,7 +40,7 @@ export class DialogueManager {
   private activeSpeakers: Set<CharacterId> = new Set();
   private onStateToggleCallback: ((isActive: boolean) => void) | null = null;
   private onDialogueCompletedCallback: ((treeId: string, speakers: CharacterId[]) => void) | null = null;
-  private onChoiceMadeCallback: (() => void) | null = null;
+  private onChoiceMadeCallback: ((choiceText: string, speaker: string) => void) | null = null;
   private cinematicHandler: ((cutsceneId: string) => Promise<void>) | null = null;
   private initialized = false;
 
@@ -90,7 +90,7 @@ export class DialogueManager {
     this.onDialogueCompletedCallback = cb;
   }
 
-  public setOnChoiceMade(cb: () => void): void {
+  public setOnChoiceMade(cb: (choiceText: string, speaker: string) => void): void {
     this.onChoiceMadeCallback = cb;
   }
 
@@ -227,13 +227,9 @@ export class DialogueManager {
     this.ui.clearChoices();
 
     if (prevNode) {
-      this.narrativeManager.makeChoice(
-        prevNode.id,
-        res.choice.id,
-        res.choice.getDisplayText(this.narrativeManager.getStoryState()),
-        res.choice.patternTag
-      );
-      this.onChoiceMadeCallback?.();
+      const displayText = res.choice.getDisplayText(this.narrativeManager.getStoryState());
+      this.narrativeManager.makeChoice(prevNode.id, res.choice.id, displayText, res.choice.patternTag);
+      this.onChoiceMadeCallback?.(displayText, prevNode.speaker);
     }
 
     if (!res.nextNode) {

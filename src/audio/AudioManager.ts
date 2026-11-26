@@ -1,6 +1,7 @@
 import { CHANNELS, REVERB } from '@/config/audioConfig';
 import { MathUtils } from '@/math/MathUtils';
 import { Vec3 } from '@/math/Vec3';
+import { AudioOptimizer } from '@/optimization/AudioOptimizer';
 import { AmbientNight } from './AmbientNight';
 import { AudioContextManager } from './AudioContextManager';
 import { AudioMixer } from './AudioMixer';
@@ -25,6 +26,7 @@ const STATE_ORDER: readonly AudioState[] = ['silent', 'ambient', 'full', 'cinema
  */
 export class AudioManager {
   private static instance: AudioManager | null = null;
+  public readonly optimizer = new AudioOptimizer(32);
 
   private readonly contextManager: AudioContextManager;
   private mixer: AudioMixer | null = null;
@@ -74,6 +76,7 @@ export class AudioManager {
       return;
     }
     this.initialized = true;
+    this.optimizer.init();
 
     if (!this.contextManager.isSupported()) {
       // عدم پشتیبانی مرورگر از Web Audio: ادامه بی‌خطا در حالت بی‌صدا
@@ -203,17 +206,19 @@ export class AudioManager {
     return next;
   }
 
-  /** تغییر وضعیت قطع/وصل کل صدا (کلید M) */
-  public toggleMute(): boolean {
-    this.muted = !this.muted;
+  /** تنظیم صریح وضعیت قطع/وصل کل صدا از منوی تنظیمات */
+  public setMuted(muted: boolean): boolean {
+    this.muted = muted;
     if (this.mixer) {
-      if (this.muted) {
-        this.mixer.mute('master');
-      } else {
-        this.mixer.unmute('master');
-      }
+      if (this.muted) this.mixer.mute('master');
+      else this.mixer.unmute('master');
     }
     return this.muted;
+  }
+
+  /** تغییر وضعیت قطع/وصل کل صدا (کلید U) */
+  public toggleMute(): boolean {
+    return this.setMuted(!this.muted);
   }
 
   /** تنظیم حالت صوتی (silent / ambient / full / cinematic) */
@@ -262,6 +267,7 @@ export class AudioManager {
   /** به‌روزرسانی موقعیت دوربین برای فضاسازی صوتی سه‌بعدی */
   public updateListener(position: Vec3, forward: Vec3, up: Vec3): void {
     this.spatialAudio?.updateListenerPosition(position, forward, up);
+    this.optimizer.update(position);
   }
 
   /** تقویت صدای شلاق پارچه هنگام حمل مستقیم پرچم نزدیک کاراکتر */
@@ -331,6 +337,12 @@ export class AudioManager {
   public playSnowFootstep(speed: number): void {
     if (!this.snowSound || !this.contextManager.isUnlocked() || this.muted) return;
     this.snowSound.playSnowFootstep(speed);
+  }
+
+  /** نوای کوتاه تغییر شب برای همراهی با کارت عنوان شب جدید */
+  public playNightTransitionCue(): void {
+    if (!this.characterAudio || !this.contextManager.isUnlocked() || this.muted) return;
+    this.characterAudio.playInteract();
   }
 
   /**
@@ -421,6 +433,7 @@ export class AudioManager {
 
   /** خاموشی کامل و آزادسازی تمام منابع صوتی بدون نشت حافظه */
   public shutdown(): void {
+    this.optimizer.dispose();
     this.windSound?.dispose();
     this.flagFlapSound?.dispose();
     this.ambientNight?.dispose();

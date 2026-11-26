@@ -1,0 +1,1394 @@
+پروژه بازی «علم‌دار: ۲۰۰ شب حماسه» در مسیر D:\game\300\alamdar وجود دارد.
+فازهای ۱ تا ۹ (رندر، صوتی، محیط شهری، کاراکتر، جمعیت، دیالوگ، آب‌وهوا، مأموریت، کات‌سین) ساخته شده‌اند.
+اکنون فاز ۱۰ را اضافه کن: سیستم شب‌شمار کامل با ردیابی شب‌ها، حافظه شهر،
+تقویم رویدادها، تغییرات ماندگار شهری، و مرور خاطرات.
+
+═══════════════════════════════════════════
+بخش اول: ساختار جدید فایل‌ها
+═══════════════════════════════════════════
+
+فایل‌های زیر را به پروژه اضافه کن:
+
+src/
+├── night/
+│   ├── NightManager.ts
+│   ├── NightSystem.ts
+│   ├── NightCounter.ts
+│   ├── NightState.ts
+│   ├── NightCycle.ts
+│   ├── NightEvent.ts
+│   ├── NightLog.ts
+│   ├── NightSummary.ts
+│   ├── NightTransition.ts
+│   ├── NightAtmosphere.ts
+│   ├── NightSounds.ts
+│   └── types.ts
+├── memory/
+│   ├── CityMemory.ts
+│   ├── MemoryNode.ts
+│   ├── MemoryGraph.ts
+│   ├── MemoryEntry.ts
+│   ├── MemoryCategory.ts
+│   ├── MemoryPersistence.ts
+│   ├── MemoryDecay.ts
+│   ├── MemoryInfluence.ts
+│   ├── MemoryVisualization.ts
+│   └── types.ts
+├── city/
+│   ├── CityState.ts
+│   ├── CityEvolution.ts
+│   ├── DestructionSystem.ts
+│   ├── ReconstructionSystem.ts
+│   ├── CityLandmark.ts
+│   ├── CityDistrict.ts
+│   ├── CityPopulation.ts
+│   ├── CityMood.ts
+│   ├── CityWeatherHistory.ts
+│   └── types.ts
+├── calendar/
+│   ├── EventCalendar.ts
+│   ├── CalendarUI.ts
+│   ├── TimelineView.ts
+│   ├── EventMarker.ts
+│   ├── EventFilter.ts
+│   ├── EventSearch.ts
+│   └── types.ts
+├── journal/
+│   ├── JournalSystem.ts
+│   ├── JournalEntry.ts
+│   ├── JournalPage.ts
+│   ├── JournalUI.ts
+│   ├── JournalFilter.ts
+│   ├── JournalMap.ts
+│   └── types.ts
+├── config/
+│   ├── nightConfig.ts
+│   ├── memoryConfig.ts
+│   └── cityConfig.ts
+└── ui/
+    ├── NightCounterHUD.ts
+    ├── MemoryJournalUI.ts
+    ├── CityMapUI.ts
+    ├── TimelineUI.ts
+    ├── EventNotification.ts
+    └── NightSummaryUI.ts
+
+═══════════════════════════════════════════
+بخش دوم: پیکربندی شب (src/config/nightConfig.ts)
+═══════════════════════════════════════════
+
+const NIGHT_CONFIG = {
+  // تنظیمات کلی شب
+  GENERAL: {
+    TOTAL_NIGHTS: 200,
+    NIGHT_DURATION: 300,          // مدت هر شب در گیم‌پلی (ثانیه)
+    REAL_TIME_PER_NIGHT: 300,     // ۵ دقیقه واقعی برای هر شب
+    SKIP_NIGHT_DELAY: 5,          // تأخیر قبل از امکان رد کردن شب
+    NIGHT_START_TIME: 21,         // ساعت شروع شب (۹ شب)
+    NIGHT_END_TIME: 5,            // ساعت پایان شب (۵ صبح)
+  },
+  
+  // تنظیمات جو شب
+  ATMOSPHERE: {
+    MOON_PHASES: 8,               // تعداد فازهای ماه
+    STAR_DENSITY: 2000,
+    AMBIENT_LIGHT_BASE: 0.05,
+    CITY_LIGHT_INTENSITY: 0.8,
+    FOG_NIGHT_FACTOR: 1.2,
+  },
+  
+  // تنظیمات رویدادهای شب
+  EVENTS: {
+    MAX_EVENTS_PER_NIGHT: 10,
+    EVENT_WEIGHTS: {
+      EXPLOSION: 0.15,
+      CHANT: 0.20,
+      GATHERING: 0.25,
+      ARRIVAL: 0.10,
+      DEPARTURE: 0.10,
+      WEATHER: 0.10,
+      PERSONAL: 0.10,
+    },
+  },
+  
+  // تنظیمات انتقال شب
+  TRANSITION: {
+    FADE_DURATION: 3.0,
+    SUMMARY_DURATION: 10.0,
+    TITLE_CARD_DURATION: 5.0,
+    MUSIC_FADE: 2.0,
+  },
+  
+  // تنظیمات حافظه
+  MEMORY: {
+    MAX_ENTRIES: 1000,
+    MAX_ENTRIES_PER_NIGHT: 50,
+    DECAY_ENABLED: false,
+    IMPORTANCE_LEVELS: 5,
+    AUTO_SAVE_INTERVAL: 60,       // ثانیه
+  },
+};
+
+export default NIGHT_CONFIG;
+
+═══════════════════════════════════════════
+بخش سوم: پیکربندی حافظه (src/config/memoryConfig.ts)
+═══════════════════════════════════════════
+
+const MEMORY_CONFIG = {
+  // انواع خاطرات
+  CATEGORIES: {
+    EVENT: {
+      name: 'رویداد',
+      color: '#FF5722',
+      icon: 'bolt',
+    },
+    DIALOGUE: {
+      name: 'دیالوگ',
+      color: '#2196F3',
+      icon: 'chat',
+    },
+    CHOICE: {
+      name: 'انتخاب',
+      color: '#9C27B0',
+      icon: 'branch',
+    },
+    EMOTION: {
+      name: 'احساس',
+      color: '#E91E63',
+      icon: 'heart',
+    },
+    LOCATION: {
+      name: 'مکان',
+      color: '#4CAF50',
+      icon: 'map_pin',
+    },
+    PERSON: {
+      name: 'شخص',
+      color: '#FF9800',
+      icon: 'person',
+    },
+    OBJECT: {
+      name: 'شیء',
+      color: '#795548',
+      icon: 'box',
+    },
+    WEATHER: {
+      name: 'آب‌وهوا',
+      color: '#607D8B',
+      icon: 'cloud',
+    },
+  },
+  
+  // سطوح اهمیت
+  IMPORTANCE: {
+    TRIVIAL: 1,                   // بی‌اهمیت
+    MINOR: 2,                     // کم‌اهمیت
+    MODERATE: 3,                  // متوسط
+    SIGNIFICANT: 4,               // مهم
+    CRITICAL: 5,                  // بحرانی
+  },
+  
+  // تنظیمات ذخیره‌سازی
+  STORAGE: {
+    AUTO_SAVE: true,
+    SAVE_INTERVAL: 60,
+    MAX_SAVES: 10,
+    COMPRESSION: true,
+  },
+};
+
+export default MEMORY_CONFIG;
+
+═══════════════════════════════════════════
+بخش چهارم: پیکربندی شهر (src/config/cityConfig.ts)
+═══════════════════════════════════════════
+
+const CITY_CONFIG = {
+  // مناطق شهر
+  DISTRICTS: {
+    CENTRAL_SQUARE: {
+      name: 'میدان مرکزی',
+      type: 'square',
+      importance: 5,
+      capacity: 10000,
+    },
+    MAIN_STREET: {
+      name: 'خیابان اصلی',
+      type: 'street',
+      importance: 4,
+      capacity: 5000,
+    },
+    RESIDENTIAL: {
+      name: 'محله مسکونی',
+      type: 'residential',
+      importance: 3,
+      capacity: 2000,
+    },
+    COMMERCIAL: {
+      name: 'بازار',
+      type: 'commercial',
+      importance: 3,
+      capacity: 3000,
+    },
+    MOSQUE: {
+      name: 'مسجد',
+      type: 'religious',
+      importance: 4,
+      capacity: 1000,
+    },
+    SCHOOL: {
+      name: 'مدرسه',
+      type: 'educational',
+      importance: 3,
+      capacity: 500,
+    },
+    HOSPITAL: {
+      name: 'بیمارستان',
+      type: 'medical',
+      importance: 4,
+      capacity: 500,
+    },
+    PARK: {
+      name: 'پارک',
+      type: 'recreational',
+      importance: 2,
+      capacity: 1000,
+    },
+  },
+  
+  // تنظیمات تخریب
+  DESTRUCTION: {
+    LEVELS: 5,
+    REPAIR_RATE: 0.01,
+    PERMANENT_DAMAGE: true,
+    VISUAL_DECAY: true,
+  },
+  
+  // تنظیمات بازسازی
+  RECONSTRUCTION: {
+    ENABLED: true,
+    RATE: 0.005,
+    REQUIREMENTS: ['materials', 'workers', 'time'],
+  },
+};
+
+export default CITY_CONFIG;
+
+═══════════════════════════════════════════
+بخش پنجم: مدیر شب (src/night/NightManager.ts)
+═══════════════════════════════════════════
+
+کلاس NightManager:
+
+وظیفه: مدیریت کل سیستم شب‌شمار.
+
+ساختار:
+- nightSystem: NightSystem
+- counter: NightCounter
+- cycle: NightCycle
+- atmosphere: NightAtmosphere
+- sounds: NightSounds
+- eventLog: NightLog
+- currentState: NightState
+- isNightActive: boolean
+
+متدها:
+- constructor()
+- init(): Promise<void>
+  - مقداردهی اولیه سیستم شب
+  - شروع شب اول
+- update(dt: number): void
+  - به‌روزرسانی چرخه شب
+  - به‌روزرسانی جو
+  - به‌روزرسانی رویدادها
+  - بررسی انتقال به شب بعد
+- startNight(nightNumber: number): void
+  - شروع یک شب خاص
+  - نمایش عنوان شب
+  - فعال کردن جو شب
+- endNight(): void
+  - پایان شب
+  - نمایش خلاصه شب
+  - ذخیره رویدادها
+- skipNight(): void
+  - رد کردن شب (با تأیید)
+- getCurrentNight(): number
+- getNightProgress(): number (0-1)
+- getRemainingTime(): number
+- isNightActive(): boolean
+- getNightState(): NightState
+- dispose(): void
+
+مدیریت چرخه حیات شب:
+1. عنوان شب: "شب ۱" (۵ ثانیه)
+2. شروع: جو شب فعال می‌شود
+3. گیم‌پلی: بازیکن آزاد است
+4. رویدادها: رویدادهای تصادفی رخ می‌دهند
+5. پایان: خلاصه شب نمایش داده می‌شود
+6. انتقال: به شب بعد
+
+═══════════════════════════════════════════
+بخش ششم: سیستم شب (src/night/NightSystem.ts)
+═══════════════════════════════════════════
+
+کلاس NightSystem:
+
+وظیفه: منطق اصلی شب‌ها.
+
+ساختار:
+- currentNight: number
+- totalNights: number
+- nightHistory: NightRecord[]
+- activeEvents: NightEvent[]
+- completedEvents: NightEvent[]
+
+متدها:
+- constructor()
+- init(): void
+- startNight(nightNumber: number): void
+  - تنظیم وضعیت شب
+  - تولید رویدادهای شب
+- update(dt: number): void
+  - به‌روزرسانی رویدادها
+  - بررسی رویدادهای جدید
+- endNight(): NightSummary
+  - پایان شب
+  - تولید خلاصه
+- getNightRecord(nightNumber: number): NightRecord | null
+- getActiveEvents(): NightEvent[]
+- triggerEvent(event: NightEvent): void
+- getNightMood(): number
+  - خلق‌وخوی کلی شب
+- save(): void
+- load(): void
+
+کلاس NightRecord:
+- nightNumber: number
+- startTime: number
+- endTime: number
+- events: NightEvent[]
+- weather: WeatherType
+- crowdSize: number
+- morale: number
+- flagStatus: string
+- playerActions: string[]
+- memories: MemoryEntry[]
+
+═══════════════════════════════════════════
+بخش هفتم: شمارنده شب (src/night/NightCounter.ts)
+═══════════════════════════════════════════
+
+کلاس NightCounter:
+
+وظیفه: ردیابی شماره شب.
+
+ساختار:
+- currentNight: number
+- totalNights: number
+- displayFormat: string
+- milestones: Map<number, string>
+
+متدها:
+- constructor(totalNights: number)
+- increment(): void
+  - رفتن به شب بعد
+- getCurrent(): number
+- getFormatted(): string
+  - مثلاً: "شب ۱۲۳"
+- getProgress(): number (0-1)
+- isMilestone(night: number): boolean
+  - آیا این شب نقطه عطف است؟
+- getMilestoneText(night: number): string | null
+- getNightsRemaining(): number
+- reset(): void
+- save(): void
+- load(): void
+
+نقاط عطف:
+- شب ۱: شروع
+- شب ۷: یک هفته
+- شب ۳۰: یک ماه
+- شب ۵۰: نقطه عطف اول
+- شب ۱۰۰: نیمه راه
+- شب ۱۵۰: نقطه عطف دوم
+- شب ۲۰۰: پایان
+
+═══════════════════════════════════════════
+بخش هشتم: وضعیت شب (src/night/NightState.ts)
+═══════════════════════════════════════════
+
+کلاس NightState:
+
+وظیفه: نگهداری وضعیت فعلی شب.
+
+ساختار:
+- nightNumber: number
+- elapsedTime: number
+- weather: WeatherState
+- crowdSize: number
+- morale: number
+- flagStatus: FlagStatus
+- activeEvents: NightEvent[]
+- playerPosition: Vec3
+- playerState: string
+- atmosphere: AtmosphereState
+
+متدها:
+- constructor(nightNumber: number)
+- update(dt: number): void
+- getElapsedTime(): number
+- getProgress(): number (0-1)
+- getWeather(): WeatherState
+- getCrowdSize(): number
+- getMorale(): number
+- getFlagStatus(): FlagStatus
+- getAtmosphere(): AtmosphereState
+- clone(): NightState
+- serialize(): string
+- deserialize(data: string): void
+
+═══════════════════════════════════════════
+بخش نهم: چرخه شب (src/night/NightCycle.ts)
+═══════════════════════════════════════════
+
+کلاس NightCycle:
+
+وظیفه: مدیریت چرخه زمانی شب.
+
+ساختار:
+- currentTime: number (ساعت شب، ۲۱ تا ۵)
+- duration: number
+- elapsed: number
+- phase: NightPhase
+
+فازهای شب:
+- EARLY_NIGHT: ۲۱ تا ۲۳ (شروع)
+- MIDNIGHT: ۲۳ تا ۱ (نیمه‌شب)
+- LATE_NIGHT: ۱ تا ۳ (نیمه دوم)
+- PRE_DAWN: ۳ تا ۵ (سپیده‌دم)
+
+متدها:
+- constructor(duration: number)
+- update(dt: number): void
+  - پیشبرد زمان
+  - بررسی تغییر فاز
+- getCurrentTime(): number
+- getPhase(): NightPhase
+- getPhaseProgress(): number (0-1)
+- isPhase(phase: NightPhase): boolean
+- getRemainingTime(): number
+- reset(): void
+
+تأثیر فاز بر جو:
+- EARLY_NIGHT: مردم تازه می‌آیند، انرژی بالا
+- MIDNIGHT: اوج تجمع، شعارها
+- LATE_NIGHT: خستگی، اما مقاومت
+- PRE_DAWN: سپیده‌دم، امید
+
+═══════════════════════════════════════════
+بخش دهم: رویدادهای شب (src/night/NightEvent.ts)
+═══════════════════════════════════════════
+
+کلاس NightEvent:
+
+وظیفه: تعریف رویدادهای شب.
+
+ساختار:
+- id: string
+- type: NightEventType
+- title: string
+- description: string
+- time: number (زمان وقوع در شب)
+- location: Vec3 | null
+- importance: number (1-5)
+- effects: EventEffect[]
+- isTriggered: boolean
+- isCompleted: boolean
+
+انواع رویداد:
+
+1. **EXPLOSION** (انفجار):
+   - انفجار دوردست
+   - تأثیر بر روحیه
+   - ترس موقت
+
+2. **CHANT** (شعار):
+   - شروع شعار جمعی
+   - افزایش روحیه
+   - هماهنگی جمعیت
+
+3. **GATHERING** (تجمع):
+   - تجمع بزرگ
+   - افزایش جمعیت
+   - حماسه
+
+4. **ARRIVAL** (ورود):
+   - ورود شخصیت مهم
+   - افزایش روحیه
+   - دیالوگ جدید
+
+5. **DEPARTURE** (خروج):
+   - خروج برخی افراد
+   - کاهش جزئی جمعیت
+   - خستگی
+
+6. **WEATHER** (آب‌وهوا):
+   - تغییر آب‌وهوا
+   - تأثیر بر گیم‌پلی
+   - چالش
+
+7. **PERSONAL** (شخصی):
+   - رویداد شخصی بازیکن
+   - دیالوگ
+   - انتخاب
+
+متدها:
+- constructor(config: NightEventConfig)
+- trigger(): void
+  - فعال کردن رویداد
+  - اعمال اثرات
+- update(dt: number): void
+- isComplete(): boolean
+- getEffects(): EventEffect[]
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش یازدهم: گزارش شب (src/night/NightLog.ts)
+═══════════════════════════════════════════
+
+کلاس NightLog:
+
+وظیفه: ثبت تمام رویدادهای شب.
+
+ساختار:
+- entries: LogEntry[]
+- currentNight: number
+- maxEntriesPerNight: number
+
+کلاس LogEntry:
+- timestamp: number
+- night: number
+- type: string
+- title: string
+- description: string
+- location: Vec3 | null
+- importance: number
+- tags: string[]
+
+متدها:
+- constructor()
+- addEntry(entry: LogEntry): void
+  - اضافه کردن ورودی
+  - اگر بیش از حد شد: حذف قدیمی‌ترین
+- getEntries(night?: number): LogEntry[]
+  - دریافت ورودی‌ها (همه یا برای شب خاص)
+- getEntriesByType(type: string): LogEntry[]
+- getEntriesByImportance(minImportance: number): LogEntry[]
+- getRecentEntries(count: number): LogEntry[]
+- clear(): void
+- save(): void
+- load(): void
+
+═══════════════════════════════════════════
+بخش دوازدهم: خلاصه شب (src/night/NightSummary.ts)
+═══════════════════════════════════════════
+
+کلاس NightSummary:
+
+وظیفه: تولید خلاصه پایان شب.
+
+ساختار:
+- nightNumber: number
+- duration: number
+- eventsCompleted: number
+- eventsTotal: number
+- crowdPeak: number
+- crowdAverage: number
+- moraleStart: number
+- moraleEnd: number
+- moraleChange: number
+- flagStatus: string
+- weatherHistory: WeatherType[]
+- playerActions: string[]
+- memoriesCreated: number
+- achievementsUnlocked: string[]
+- missionsCompleted: string[]
+- score: number
+
+متدها:
+- constructor(nightNumber: number)
+- generate(state: NightState, log: NightLog): void
+  - تولید خلاصه از وضعیت و گزارش
+- getScore(): number
+  - محاسبه امتیاز شب
+- getHighlights(): string[]
+  - مهم‌ترین رویدادها
+- getStatistics(): Record<string, number>
+- getFormattedSummary(): string
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سیزدهم: انتقال شب (src/night/NightTransition.ts)
+═══════════════════════════════════════════
+
+کلاس NightTransition:
+
+وظیفه: مدیریت انتقال بین شب‌ها.
+
+ساختار:
+- type: TransitionType
+- duration: number
+- progress: number
+- isActive: boolean
+
+متدها:
+- constructor()
+- startTransition(type: TransitionType): void
+  - شروع انتقال
+  - نمایش خلاصه
+- update(dt: number): void
+- isFinished(): boolean
+- render(renderPass: GPURenderPassEncoder): void
+- dispose(): void
+
+انواع انتقال:
+
+1. **FadeToBlack**:
+   - سیاه شدن تدریجی
+   - نمایش خلاصه
+   - سیاه ماندن
+   - روشن شدن با شب جدید
+
+2. **Sunrise**:
+   - طلوع خورشید
+   - محو شدن شب
+   - مناسب برای پایان اپیزود
+
+3. **TimeLapse**:
+   - گذر سریع زمان
+   - ستاره‌ها حرکت می‌کنند
+   - مناسب برای رد کردن شب
+
+═══════════════════════════════════════════
+بخش چهاردهم: جو شب (src/night/NightAtmosphere.ts)
+═══════════════════════════════════════════
+
+کلاس NightAtmosphere:
+
+وظیفه: مدیریت جو بصری شب.
+
+ساختار:
+- moonPhase: number
+- starDensity: number
+- ambientLight: number
+- cityLights: number
+- fogDensity: number
+- colorTemperature: number
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number, nightNumber: number, phase: NightPhase): void
+  - به‌روزرسانی جو بر اساس فاز
+- setMoonPhase(phase: number): void
+- setStarDensity(density: number): void
+- setAmbientLight(level: number): void
+- setCityLights(intensity: number): void
+- setFogDensity(density: number): void
+- getAtmosphereState(): AtmosphereState
+- dispose(): void
+
+تغییرات جو بر اساس شب:
+- شب‌های اول: ترس، تاریکی بیشتر
+- شب‌های میانی: مقاومت، نور بیشتر
+- شب‌های آخر: امید، نور شهر
+- شب ۲۰۰: حماسه، نور کامل
+
+═══════════════════════════════════════════
+بخش پانزدهم: صداهای شب (src/night/NightSounds.ts)
+═══════════════════════════════════════════
+
+کلاس NightSounds:
+
+وظیفه: مدیریت صداهای محیطی شب.
+
+ساختار:
+- baseAmbience: AudioNode
+- citySounds: AudioNode
+- crowdSounds: AudioNode
+- windSounds: AudioNode
+- eventSounds: Map<string, AudioBuffer>
+
+متدها:
+- constructor(audioManager: AudioManager)
+- init(): Promise<void>
+- update(dt: number, state: NightState): void
+  - تنظیم صداها بر اساس وضعیت
+- setPhase(phase: NightPhase): void
+  - تغییر صدا بر اساس فاز
+- playEventSound(eventType: string): void
+- setCityIntensity(intensity: number): void
+- setCrowdIntensity(intensity: number): void
+- dispose(): void
+
+صداهای هر فاز:
+- EARLY_NIGHT: صدای شهر، قدم‌ها، همهمه
+- MIDNIGHT: شعار، دست زدن، انرژی
+- LATE_NIGHT: خستگی، صدای کمتر، سکوت
+- PRE_DAWN: پرندگان، سکوت، امید
+
+═══════════════════════════════════════════
+بخش شانزدهم: حافظه شهر (src/memory/CityMemory.ts)
+═══════════════════════════════════════════
+
+کلاس CityMemory:
+
+وظیفه: مدیریت حافظه کل شهر.
+
+ساختار:
+- entries: MemoryEntry[]
+- graph: MemoryGraph
+- categories: Map<string, MemoryEntry[]>
+- maxEntries: number
+- currentNight: number
+
+متدها:
+- constructor(maxEntries: number)
+- init(): Promise<void>
+- addMemory(entry: MemoryEntry): void
+  - اضافه کردن خاطره
+  - اگر بیش از حد شد: حذف کم‌اهمیت‌ترین
+- getMemories(category?: string): MemoryEntry[]
+- getMemoriesByNight(night: number): MemoryEntry[]
+- getMemoriesByImportance(minImportance: number): MemoryEntry[]
+- getMemoriesByLocation(position: Vec3, radius: number): MemoryEntry[]
+- getMemoriesByCharacter(characterId: string): MemoryEntry[]
+- searchMemories(query: string): MemoryEntry[]
+- getTotalMemories(): number
+- getMemoryCount(category: string): number
+- save(): void
+- load(): void
+- dispose(): void
+
+کلاس MemoryEntry:
+- id: string
+- night: number
+- timestamp: number
+- category: MemoryCategory
+- title: string
+- description: string
+- importance: number (1-5)
+- location: Vec3 | null
+- characters: string[]
+- tags: string[]
+- isForgotten: boolean
+- linkedMemories: string[]
+
+═══════════════════════════════════════════
+بخش هفدهم: گراف حافظه (src/memory/MemoryGraph.ts)
+═══════════════════════════════════════════
+
+کلاس MemoryGraph:
+
+وظیفه: نمایش ارتباط بین خاطرات.
+
+ساختار:
+- nodes: Map<string, MemoryNode>
+- edges: Map<string, string[]>
+
+کلاس MemoryNode:
+- id: string
+- entry: MemoryEntry
+- connections: string[]
+- importance: number
+
+متدها:
+- constructor()
+- addNode(entry: MemoryEntry): void
+- addEdge(fromId: string, toId: string): void
+- getConnectedMemories(memoryId: string): MemoryEntry[]
+- getMemoryChain(memoryId: string): MemoryEntry[]
+  - زنجیره خاطرات مرتبط
+- getMostConnected(): MemoryEntry[]
+  - خاطرات با بیشترین ارتباط
+- visualize(): MemoryGraphData
+  - داده برای نمایش بصری
+- dispose(): void
+
+استفاده‌ها:
+- نمایش زنجیره خاطرات
+- کشف ارتباط بین رویدادها
+- درک بهتر داستان
+
+═══════════════════════════════════════════
+بخش هجدهم: ماندگاری خاطرات (src/memory/MemoryPersistence.ts)
+═══════════════════════════════════════════
+
+کلاس MemoryPersistence:
+
+وظیفه: ذخیره و بارگذاری خاطرات.
+
+ساختار:
+- storage: Storage
+- saveInterval: number
+- lastSaveTime: number
+- autoSaveEnabled: boolean
+
+متدها:
+- constructor()
+- init(): void
+- save(memories: MemoryEntry[]): void
+  - ذخیره خاطرات در localStorage
+  - فشرده‌سازی
+- load(): MemoryEntry[]
+  - بارگذاری خاطرات
+  - باز کردن فشرده‌سازی
+- autoSave(memories: MemoryEntry[]): void
+  - ذخیره خودکار
+- getLastSaveTime(): number
+- getSaveSize(): number
+- clearSaves(): void
+- dispose(): void
+
+فرمت ذخیره‌سازی:
+
+{
+version: 1,
+timestamp: 1234567890,
+memories: [
+{
+id: "mem_001",
+night: 1,
+category: "event",
+title: "اولین انفجار",
+description: "صدای انفجار دوردست...",
+importance: 4,
+location: [10, 0, 20],
+characters: ["sara"],
+tags: ["explosion", "fear"]
+},
+...
+]
+}
+
+
+═══════════════════════════════════════════
+بخش نوزدهم: وضعیت شهر (src/city/CityState.ts)
+═══════════════════════════════════════════
+
+کلاس CityState:
+
+وظیفه: نگهداری وضعیت فعلی شهر.
+
+ساختار:
+- districts: Map<string, CityDistrict>
+- landmarks: Map<string, CityLandmark>
+- population: number
+- mood: number
+- destructionLevel: number
+- reconstructionProgress: number
+- weatherHistory: WeatherType[]
+- events: NightEvent[]
+
+متدها:
+- constructor()
+- init(): void
+- update(dt: number): void
+- getDistrict(id: string): CityDistrict | null
+- getLandmark(id: string): CityLandmark | null
+- getPopulation(): number
+- getMood(): number
+- getDestructionLevel(): number
+- applyDestruction(location: Vec3, amount: number): void
+- applyReconstruction(location: Vec3, amount: number): void
+- save(): void
+- load(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیستم: تکامل شهر (src/city/CityEvolution.ts)
+═══════════════════════════════════════════
+
+کلاس CityEvolution:
+
+وظیفه: مدیریت تغییرات شهر در طول زمان.
+
+ساختار:
+- cityState: CityState
+- evolutionHistory: EvolutionRecord[]
+- currentPhase: CityPhase
+
+فازهای شهر:
+- PHASE_1: شب ۱-۳۰ (شوک و بیداری)
+- PHASE_2: شب ۳۱-۶۰ (مقاومت)
+- PHASE_3: شب ۶۱-۱۰۰ (سازماندهی)
+- PHASE_4: شب ۱۰۱-۱۵۰ (اوج)
+- PHASE_5: شب ۱۵۱-۲۰۰ (میراث)
+
+متدها:
+- constructor(cityState: CityState)
+- init(): void
+- update(dt: number, nightNumber: number): void
+  - بررسی تغییر فاز
+  - اعمال تغییرات
+- getPhase(): CityPhase
+- getPhaseDescription(): string
+- getEvolutionHistory(): EvolutionRecord[]
+- applyPhaseChanges(phase: CityPhase): void
+- dispose(): void
+
+تغییرات هر فاز:
+
+**فاز ۱ (شوک)**:
+- شهر تاریک
+- مردم پراکنده
+- ترس
+
+**فاز ۲ (مقاومت)**:
+- تجمعات کوچک
+- اولین پرچم‌ها
+- امید
+
+**فاز ۳ (سازماندهی)**:
+- تجمعات بزرگ
+- پرچم‌های متعدد
+- هماهنگی
+
+**فاز ۴ (اوج)**:
+- بزرگترین تجمعات
+- پرچم ۵۰ متری
+- حماسه
+
+**فاز ۵ (میراث)**:
+- یادبودها
+- خاطرات
+- آینده
+
+═══════════════════════════════════════════
+بخش بیست‌ویکم: سیستم تخریب (src/city/DestructionSystem.ts)
+═══════════════════════════════════════════
+
+کلاس DestructionSystem:
+
+وظیفه: مدیریت تخریب‌های ماندگار.
+
+ساختار:
+- destructionMap: Map<string, DestructionRecord>
+- affectedBuildings: Set<string>
+- affectedLandmarks: Set<string>
+
+کلاس DestructionRecord:
+- id: string
+- location: Vec3
+- night: number
+- cause: string
+- level: number (1-5)
+- isRepaired: boolean
+- repairProgress: number
+
+متدها:
+- constructor()
+- init(): void
+- addDestruction(location: Vec3, cause: string, level: number): void
+  - ثبت تخریب
+  - اعمال بر ساختمان‌ها
+- getDestructionLevel(location: Vec3): number
+- getAffectedBuildings(): string[]
+- getAffectedLandmarks(): string[]
+- repair(location: Vec3, amount: number): void
+- isRepaired(location: Vec3): boolean
+- getDestructionMap(): Map<string, DestructionRecord>
+- save(): void
+- load(): void
+- dispose(): void
+
+تأثیر تخریب بر شهر:
+- ساختمان‌های آسیب‌دیده: ترک، دود، آوار
+- landmarks آسیب‌دیده: تغییر شکل
+- خیابان‌ها: چاله، موانع
+- روحیه: کاهش در مناطق آسیب‌دیده
+
+═══════════════════════════════════════════
+بخش بیست‌ودوم: سیستم بازسازی (src/city/ReconstructionSystem.ts)
+═══════════════════════════════════════════
+
+کلاس ReconstructionSystem:
+
+وظیفه: مدیریت بازسازی شهر.
+
+ساختار:
+- reconstructionQueue: ReconstructionTask[]
+- activeTasks: ReconstructionTask[]
+- completedTasks: ReconstructionTask[]
+- resources: Resources
+
+کلاس ReconstructionTask:
+- id: string
+- location: Vec3
+- type: string
+- requiredResources: Resources
+- duration: number
+- progress: number
+- isComplete: boolean
+
+متدها:
+- constructor()
+- init(): void
+- addTask(location: Vec3, type: string): void
+- update(dt: number): void
+  - پیشبرد وظایف فعال
+  - بررسی تکمیل
+- getActiveTasks(): ReconstructionTask[]
+- getCompletedTasks(): ReconstructionTask[]
+- getProgress(): number (0-1)
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وسوم: تقویم رویدادها (src/calendar/EventCalendar.ts)
+═══════════════════════════════════════════
+
+کلاس EventCalendar:
+
+وظیفه: نمایش تقویم رویدادها.
+
+ساختار:
+- events: Map<number, NightEvent[]>
+- currentNight: number
+- totalNights: number
+
+متدها:
+- constructor()
+- init(): void
+- addEvent(night: number, event: NightEvent): void
+- getEvents(night: number): NightEvent[]
+- getEventsInRange(startNight: number, endNight: number): NightEvent[]
+- getUpcomingEvents(count: number): NightEvent[]
+- getPastEvents(count: number): NightEvent[]
+- getEventsByType(type: string): NightEvent[]
+- getEventCount(): number
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وچهارم: رابط کاربری تقویم (src/calendar/CalendarUI.ts)
+═══════════════════════════════════════════
+
+کلاس CalendarUI:
+
+وظیفه: نمایش تقویم شب‌ها.
+
+طراحی:
+- خط زمانی افقی در پایین صفحه
+- هر شب یک نقطه
+- نقاط رنگی بر اساس رویدادها:
+  - قرمز: انفجار
+  - سبز: تجمع
+  - آبی: شعار
+  - زرد: آب‌وهوا
+  - بنفش: شخصی
+- کلیک روی نقطه: جزئیات شب
+- بزرگنمایی برای دیدن جزئیات
+
+متدها:
+- constructor(eventCalendar: EventCalendar)
+- show(): void
+- hide(): void
+- update(): void
+- focusOnNight(night: number): void
+- zoomIn(): void
+- zoomOut(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وپنجم: نمایش خط زمانی (src/calendar/TimelineView.ts)
+═══════════════════════════════════════════
+
+کلاس TimelineView:
+
+وظیفه: نمایش خط زمانی کامل بازی.
+
+طراحی:
+- خط افقی با ۲۰۰ نقطه
+- هر نقطه یک شب
+- رنگ‌بندی بر اساس خلق‌وخوی شب:
+  - قرمز تیره: شب‌های سخت
+  - سبز: شب‌های خوب
+  - طلایی: شب‌های حماسی
+  - خاکستری: شب‌های معمولی
+- نشانگرهای ویژه:
+  - ستاره: نقاط عطف
+  - پرچم: شب‌های مهم پرچمی
+  - انفجار: شب‌های انفجار
+- کلیک: جزئیات کامل شب
+
+متدها:
+- constructor(eventCalendar: EventCalendar)
+- show(): void
+- hide(): void
+- update(): void
+- scrollToNight(night: number): void
+- getVisibleRange(): [number, number]
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وششم: ژورنال بازیکن (src/journal/JournalSystem.ts)
+═══════════════════════════════════════════
+
+کلاس JournalSystem:
+
+وظیفه: مدیریت ژورنال شخصی بازیکن.
+
+ساختار:
+- entries: JournalEntry[]
+- pages: JournalPage[]
+- currentPage: number
+- filters: JournalFilter[]
+
+متدها:
+- constructor()
+- init(): Promise<void>
+- addEntry(entry: JournalEntry): void
+  - اضافه کردن ورودی جدید
+  - مرتب‌سازی بر اساس زمان
+- getEntries(page?: number): JournalEntry[]
+- getEntriesByCategory(category: string): JournalEntry[]
+- getEntriesByNight(night: number): JournalEntry[]
+- searchEntries(query: string): JournalEntry[]
+- getTotalEntries(): number
+- getTotalPages(): number
+- getCurrentPage(): number
+- setPage(page: number): void
+- save(): void
+- load(): void
+- dispose(): void
+
+کلاس JournalEntry:
+- id: string
+- night: number
+- timestamp: number
+- category: string
+- title: string
+- content: string
+- location: Vec3 | null
+- characters: string[]
+- mood: string
+- isRead: boolean
+
+═══════════════════════════════════════════
+بخش بیست‌وهفتم: رابط کاربری ژورنال (src/journal/JournalUI.ts)
+═══════════════════════════════════════════
+
+کلاس JournalUI:
+
+وظیفه: نمایش ژورنال.
+
+طراحی:
+- صفحه تمام‌صفحه
+- پس‌زمینه کاغذ قدیمی
+- فونت دست‌نویس
+- تب‌ها:
+  - همه
+  - رویدادها
+  - دیالوگ‌ها
+  - انتخاب‌ها
+  - احساسات
+  - مکان‌ها
+- هر ورودی:
+  - تاریخ (شب چندم)
+  - عنوان
+  - متن
+  - آیکون دسته
+- کلیک: جزئیات کامل
+- جستجو در بالا
+- فیلتر در کنار
+
+متدها:
+- constructor(journalSystem: JournalSystem)
+- show(): void
+- hide(): void
+- update(): void
+- setPage(page: number): void
+- filterByCategory(category: string): void
+- search(query: string): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌وهشتم: شمارنده شب در HUD (src/ui/NightCounterHUD.ts)
+═══════════════════════════════════════════
+
+کلاس NightCounterHUD:
+
+وظیفه: نمایش شماره شب در حین بازی.
+
+طراحی:
+- گوشه بالا-وسط
+- فونت بزرگ و زیبا
+- "شب ۱۲۳"
+- انیمیشن تغییر شماره
+- نقاط عطف با رنگ ویژه
+- نوار پیشرفت زیر شماره
+
+متدها:
+- constructor(nightCounter: NightCounter)
+- init(): void
+- update(): void
+- show(): void
+- hide(): void
+- animateChange(oldNight: number, newNight: number): void
+- showMilestone(text: string): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش بیست‌ونهم: خلاصه شب در UI (src/ui/NightSummaryUI.ts)
+═══════════════════════════════════════════
+
+کلاس NightSummaryUI:
+
+وظیفه: نمایش خلاصه پایان شب.
+
+طراحی:
+- صفحه نیمه‌شفاف
+- عنوان: "شب ۱۲۳ به پایان رسید"
+- آمار:
+  - مدت شب
+  - تعداد رویدادها
+  - اوج جمعیت
+  - تغییر روحیه
+  - وضعیت پرچم
+- مهم‌ترین رویدادها (۳ مورد)
+- خاطرات ایجادشده
+- دستاوردها
+- دکمه ادامه
+
+متدها:
+- constructor()
+- show(summary: NightSummary): Promise<void>
+  - نمایش خلاصه
+  - صبر برای کلیک کاربر
+- hide(): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌ام: اعلان رویداد (src/ui/EventNotification.ts)
+═══════════════════════════════════════════
+
+کلاس EventNotification:
+
+وظیفه: نمایش اعلان‌های رویداد.
+
+طراحی:
+- پاپ‌آپ کوچک در گوشه بالا-راست
+- آیکون رویداد
+- عنوان کوتاه
+- انیمیشن فید این/اوت
+- مدت نمایش: ۵ ثانیه
+- صدا: ملایم
+
+متدها:
+- constructor()
+- init(): void
+- showNotification(event: NightEvent): void
+  - نمایش اعلان
+  - پخش صدا
+- hideNotification(): void
+- update(dt: number): void
+- dispose(): void
+
+═══════════════════════════════════════════
+بخش سی‌ویکم: اتصال به سیستم موجود
+═══════════════════════════════════════════
+
+تغییرات در فایل‌های موجود:
+
+1. در src/core/Engine.ts:
+   - اضافه کردن nightManager: NightManager
+   - اضافه کردن cityMemory: CityMemory
+   - در init(): مقداردهی اولیه
+   - در update(): nightManager.update()
+
+2. در src/main.ts:
+   - ساخت NightManager و CityMemory
+   - شروع شب اول
+   - اضافه کردن کنترل‌های جدید:
+     - N: نمایش/پنهان کردن تقویم
+     - J: باز/بستن ژورنال
+     - M: باز/بستن نقشه شهر
+     - Tab + N: نمایش خلاصه شب
+
+3. در src/world/WorldManager.ts:
+   - اتصال وضعیت شهر به شب‌ها
+   - اعمال تخریب‌ها
+   - به‌روزرسانی جو بر اساس شب
+
+4. در src/crowd/CrowdManager.ts:
+   - اتصال جمعیت به شب‌ها
+   - ثبت رویدادهای جمعیتی
+
+5. در src/dialogue/DialogueManager.ts:
+   - ثبت دیالوگ‌ها در حافظه
+   - ثبت انتخاب‌ها در ژورنال
+
+6. در src/mission/MissionManager.ts:
+   - ثبت مأموریت‌ها در حافظه
+   - اتصال به شب‌ها
+
+7. در src/weather/WeatherManager.ts:
+   - ثبت آب‌وهوا در حافظه
+   - تأثیر بر جو شب
+
+8. در src/audio/AudioManager.ts:
+   - صداهای شب
+   - صداهای انتقال
+
+═══════════════════════════════════════════
+بخش سی‌ودوم: نکات فنی حیاتی
+═══════════════════════════════════════════
+
+1. تمام متن‌ها به فارسی و راست به چپ
+2. ذخیره خودکار هر ۶۰ ثانیه
+3. بارگذاری تدریجی خاطرات
+4. کش کردن داده‌های شب
+5. بدون "any" و "@ts-ignore"
+6. تایپ‌های کامل TypeScript
+7. هر فایل حداکثر ۵۰۰ خط
+8. کامنت‌ها به فارسی
+9. عملکرد: به‌روزرسانی شب کمتر از ۱ میلی‌ثانیه
+10. پشتیبانی از ۲۰۰+ شب
+11. پشتیبانی از ۱۰۰۰+ خاطره
+12. مدیریت حافظه: کش کردن داده‌ها
+
+═══════════════════════════════════════════
+بخش سی‌وسوم: خروجی مورد انتظار
+═══════════════════════════════════════════
+
+وقتی بازی را اجرا می‌کنم:
+1. صفحه لودینگ نمایش داده شود
+2. عنوان "شب ۱" ظاهر شود
+3. جو شب فعال شود:
+   - آسمان تاریک
+   - ستاره‌ها
+   - نور شهر
+4. شمارنده شب در گوشه بالا-وسط باشد
+5. با گذشت زمان، شب پیش برود
+6. رویدادهای تصادفی رخ دهند:
+   - اعلان در گوشه صفحه
+   - ثبت در حافظه
+7. بعد از ۵ دقیقه، شب تمام شود:
+   - خلاصه شب نمایش داده شود
+   - آمار و مهم‌ترین رویدادها
+   - دکمه ادامه
+8. با کلیک، شب بعد شروع شود
+9. با N: تقویم باز شود:
+   - خط زمانی ۲۰۰ شب
+   - رنگ‌بندی بر اساس رویدادها
+   - کلیک روی هر شب: جزئیات
+10. با J: ژورنال باز شود:
+    - لیست خاطرات
+    - فیلتر و جستجو
+11. با M: نقشه شهر باز شود:
+    - وضعیت مناطق
+    - تخریب‌ها
+12. همه چیز روان و بدون لگ
+13. هیچ خطای کنسولی نباشد
+
+تمام فایل‌ها را کامل بنویس. هیچ بخشی را خلاصه نکن.

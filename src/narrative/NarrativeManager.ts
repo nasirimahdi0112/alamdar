@@ -32,6 +32,8 @@ export class NarrativeManager {
 
   private initialized = false;
   private onEpisodeStartCallback: ((episode: EpisodeData) => Promise<void> | void) | null = null;
+  private onEpisodeCompleteCallback: ((episodeNumber: number) => void) | null = null;
+  private onMajorEventCallback: ((eventName: string) => void) | null = null;
   private worldBridge?: DialogueWorldBridge;
 
   public constructor() {
@@ -53,6 +55,18 @@ export class NarrativeManager {
 
   public setOnEpisodeStart(cb: (episode: EpisodeData) => Promise<void> | void): void {
     this.onEpisodeStartCallback = cb;
+  }
+
+  public setOnEpisodeComplete(cb: (episodeNumber: number) => void): void {
+    this.onEpisodeCompleteCallback = cb;
+  }
+
+  public setOnMajorEvent(cb: (eventName: string) => void): void {
+    this.onMajorEventCallback = cb;
+  }
+
+  public emitMajorEvent(eventName: string): void {
+    this.onMajorEventCallback?.(eventName);
   }
 
   /** بارگذاری گراف داستان، ثبت بارگذارهای تدریجی اپیزودهای ۱ تا ۱۰ و بازیابی ذخیره قبلی */
@@ -114,6 +128,7 @@ export class NarrativeManager {
   public completeEpisode(episodeNumber: number): void {
     this.storyState.markEpisodeCompleted(episodeNumber);
     this.engine.syncSystems(this.worldBridge);
+    this.onEpisodeCompleteCallback?.(episodeNumber);
     this.save();
   }
 

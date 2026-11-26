@@ -50,7 +50,6 @@ export class CinematicManager {
   private overlayCanvas: HTMLCanvasElement | null = null;
   private overlayCtx: CanvasRenderingContext2D | null = null;
   private gameCanvas: HTMLCanvasElement | null = null;
-  private worldBridge: CinematicWorldBridge | null = null;
   private initialized = false;
   private processingQueue = false;
 
@@ -73,7 +72,6 @@ export class CinematicManager {
   }
 
   public setWorldBridge(bridge: CinematicWorldBridge): void {
-    this.worldBridge = bridge;
     this.cutscenePlayer.setWorldBridge({
       ...bridge,
       onCutsceneStart: (id) => {
@@ -378,7 +376,6 @@ export class CinematicManager {
     this.overlayCanvas?.remove();
     this.overlayCanvas = null;
     this.overlayCtx = null;
-    this.worldBridge = null;
     this.initialized = false;
   }
 }

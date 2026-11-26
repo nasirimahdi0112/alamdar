@@ -2,6 +2,7 @@ import { PHYSICS_DEFAULTS } from '@/config/constants';
 import type { ClothParticle } from '@/config/types';
 import { MathUtils } from '@/math/MathUtils';
 import { Vec3 } from '@/math/Vec3';
+import { PhysicsOptimizer } from '@/optimization/PhysicsOptimizer';
 import { CollisionDetector } from './CollisionDetector';
 import { Constraint } from './Constraint';
 import { VerletIntegration } from './VerletIntegration';
@@ -22,6 +23,7 @@ export class ClothSimulation {
   public readonly wind: WindForce;
   public readonly collisions: CollisionDetector;
   public readonly integrator: VerletIntegration;
+  public readonly optimizer = new PhysicsOptimizer(1 / 120, 4);
 
   public gravity: number = PHYSICS_DEFAULTS.gravity;
   public windStrength: number = PHYSICS_DEFAULTS.windStrength;
@@ -78,6 +80,7 @@ export class ClothSimulation {
     this.collisions = new CollisionDetector(0, 0, 0, 0.04, position.y + 0.08, 0.35);
     this.integrator = new VerletIntegration(this.gravity, this.damping);
 
+    this.optimizer.init();
     this.buildParticles();
     this.buildConstraints();
     this.buildIndices();
@@ -258,6 +261,10 @@ export class ClothSimulation {
    * یک گام شبیه‌سازی کامل: نیروهای آیرودینامیک مثلثی، Verlet، قیدها، مهار کشسانی و برخوردها
    */
   public update(dt: number): void {
+    const motionMetric = Math.max(this.currentFlagVelocity, this.windStrength * 0.25);
+    if (this.optimizer.isBodySleeping() && motionMetric > 0.05) this.optimizer.wake();
+    this.optimizer.update(dt, motionMetric);
+    if (this.optimizer.isBodySleeping()) return;
     this.simulationTime += dt;
     this.wind.updateDirection(dt);
     this.windDirection.copy(this.wind.direction);
@@ -482,4 +489,5 @@ export class ClothSimulation {
   public getWeightData(): Float32Array { return this.weightData; }
   public getIndices(): Uint32Array { return this.indices; }
   public getVertexCount(): number { return this.vertexCount; }
+  public dispose(): void { this.optimizer.dispose(); }
 }

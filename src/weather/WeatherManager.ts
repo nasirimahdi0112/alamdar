@@ -231,7 +231,19 @@ export class WeatherManager {
     this.flagWetness = MathUtils.clamp(wetness, 0, 1);
   }
 
-  /** همگام‌سازی کنترل دستی باد (کلیدهای ۱ تا ۵ و V) با وضعیت فعلی و سیستم باد */
+  /** اعمال کامل آب‌وهوا، سرعت و جهت باد تعیین‌شده توسط مرحله فعلی */
+  public setStageEnvironment(
+    type: WeatherType,
+    windDirection: Vec3,
+    windStrength: number,
+    immediate = false
+  ): void {
+    this.weatherCycle.setStageLocked(true);
+    this.setWeather(type, immediate);
+    this.setManualWind(windDirection, windStrength);
+  }
+
+  /** همگام‌سازی سرعت و جهت باد با وضعیت فعلی و سیستم باد */
   public setManualWind(direction: Vec3, strength: number): void {
     this.weatherSystem.activeState.windDirection.copy(direction).normalize();
     this.weatherSystem.activeState.windStrength = strength;
