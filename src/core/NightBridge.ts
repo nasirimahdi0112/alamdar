@@ -62,6 +62,9 @@ export function updateEngineMissionFrame(
   const moved = lastPlayerPos ? Math.hypot(pos.x - lastPlayerPos.x, pos.z - lastPlayerPos.z) : 0;
   const crowdHud = engine.crowdManager?.getHudSnapshot();
   const weather = engine.weatherManager?.getCurrentWeather();
+  const liveHour = engine.nightManager?.cycle.getCurrentTime() ?? engine.narrativeManager?.getStoryState().timeOfDay ?? 22.5;
+  if (engine.narrativeManager) engine.narrativeManager.getStoryState().timeOfDay = liveHour;
+  engine.cinematicManager?.checkProximityTriggers(pos);
 
   engine.missionManager.update(dt, {
     dt,
@@ -78,8 +81,48 @@ export function updateEngineMissionFrame(
     weatherType: weather?.type ?? 'CLEAR',
     rainIntensity: weather?.rainIntensity ?? 0,
     isStorming: engine.weatherManager?.isStorming() ?? false,
-    timeOfDay: engine.narrativeManager?.getStoryState().timeOfDay ?? 22.5,
+    timeOfDay: liveHour,
     currentEpisode: engine.narrativeManager?.getCurrentEpisode() ?? 1,
   });
   return pos.clone();
+}
+
+/**
+ * اجرای کات‌سین پایان اپیزود یا انتخاب پویا و پخش پایان‌بندی واقعی + تیتراژ پایانی پس از اپیزود ۱۰
+ */
+export function handleEpisodeCompleteCutscene(engine: Engine, ep: number): void {
+  if (ep === 10) {
+    engine.narrativeManager?.syncWorldMetrics();
+    const endingId = engine.narrativeManager?.endingSystem.selectEnding() ?? 'ending_a';
+    engine.narrativeManager?.save();
+    engine.cinematicManager?.queueCutscene(endingId);
+    engine.cinematicManager?.queueCutscene('outro_credits');
+    return;
+  }
+  engine.cinematicManager?.queueCutscene(`ep${String(ep).padStart(2, '0')}_c3`);
+}
+
+/**
+ * پاک‌سازی امن پیشرفت ذخیره‌شده بازی (داستان، مأموریت‌ها، ۲۰۰ شب، حافظه شهر) با حفظ تنظیمات صدا و گرافیک بازیکن
+ */
+export function resetSavedGameProgress(beforeUnloadHandler?: () => void): void {
+  if (beforeUnloadHandler) {
+    window.removeEventListener('beforeunload', beforeUnloadHandler);
+  }
+  try {
+    const keep = new Set(['alamdar_settings_v1', 'alamdar_graphics_settings_v11']);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('alamdar_') && !keep.has(k)) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {
+    // بدون خطا در محیط‌های محدود
+  }
+  window.location.reload();
 }

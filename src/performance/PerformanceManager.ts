@@ -157,9 +157,10 @@ export class PerformanceManager {
 
     const rm = this.bridge?.getRenderMetrics() ?? { drawCalls: 0, triangles: 0, vertices: 0, textures: 0, buffers: 0 };
     const ent = this.bridge?.getEntityCounts() ?? { active: 0, visible: 0 };
-    const renderMs = this.profiler.getSection('render')?.duration ?? this.profiler.getFrameTime() * 0.55;
+    const workMs = this.profiler.getWorkTime();
+    const renderMs = this.profiler.getSection('render')?.duration ?? workMs * 0.6;
     const cpuMs =
-      (this.profiler.getSection('update')?.duration ?? this.profiler.getFrameTime() * 0.25) +
+      (this.profiler.getSection('update')?.duration ?? workMs * 0.4) +
       (this.profiler.getSection('physics')?.duration ?? 0) +
       (this.profiler.getSection('ai')?.duration ?? 0);
 

@@ -1,5 +1,5 @@
 import { BloomPass } from '@/renderer/BloomPass';
-import type { Renderer } from '@/renderer/Renderer';
+import type { PostProcessOptions, Renderer } from '@/renderer/Renderer';
 import { TonemapPass } from '@/renderer/TonemapPass';
 
 /**
@@ -14,11 +14,22 @@ export class PostProcessing {
   private width = 1;
   private height = 1;
   private initialized = false;
+  private postEnabled = true;
+  private bloomEnabled = true;
 
   public constructor(renderer: Renderer) {
     this.renderer = renderer;
     this.bloomPass = new BloomPass();
     this.tonemapPass = new TonemapPass();
+  }
+
+  /** اعمال زنده تنظیمات پس‌پردازش، بلوم، حاشیه تیره و دانه فیلم */
+  public setOptions(opts: PostProcessOptions): void {
+    this.postEnabled = opts.enabled;
+    this.bloomEnabled = opts.enabled && opts.bloom;
+    this.tonemapPass.bloomIntensity = this.bloomEnabled ? 0.5 : 0;
+    this.tonemapPass.vignetteIntensity = opts.enabled && opts.vignette ? 0.58 : 0;
+    this.tonemapPass.grainIntensity = opts.enabled && opts.filmGrain ? 0.018 : 0;
   }
 
   /** مقداردهی اولیه تکسچرهای پس‌پردازش بر اساس ابعاد نمایشگر و دستگاه WebGPU */
@@ -67,7 +78,7 @@ export class PostProcessing {
       return inputTexture;
     }
 
-    const bloomTex = this.bloomPass.execute(encoder, inputTexture);
+    const bloomTex = this.postEnabled && this.bloomEnabled ? this.bloomPass.execute(encoder, inputTexture) : inputTexture;
     if (bloomTex) {
       this.tonemapPass.execute(encoder, inputTexture, bloomTex, outputView, elapsedTime, lightningFlash, fogHalo, cinematicPost);
     }

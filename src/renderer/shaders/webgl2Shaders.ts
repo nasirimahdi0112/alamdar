@@ -250,25 +250,26 @@ precision highp float;
 in vec2 vUv;
 uniform sampler2D uSceneTex;
 uniform vec2 uTexelSize;
-uniform float uTime, uFlash, uFogHalo;
+uniform float uTime, uFlash, uFogHalo, uBloomStr, uVigStr, uGrainStr;
 out vec4 outCol;
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 void main(){
   vec3 base=texture(uSceneTex,vUv).rgb;
-  // نمونه بلوم ۹ نقطه‌ای سبک برای درخشش چراغ‌ها، هاله مه و رعد و برق
   vec3 bloom=vec3(0.0);
-  for(int x=-1;x<=1;x++){
-    for(int y=-1;y<=1;y++){
-      vec3 s=texture(uSceneTex,vUv+vec2(float(x),float(y))*uTexelSize*(3.2+uFogHalo*2.4)).rgb;
-      float l=dot(s,vec3(0.2126,0.7152,0.0722));
-      bloom+=s*smoothstep(0.62-uFogHalo*0.18,0.98,l);
+  if(uBloomStr>0.001){
+    for(int x=-1;x<=1;x++){
+      for(int y=-1;y<=1;y++){
+        vec3 s=texture(uSceneTex,vUv+vec2(float(x),float(y))*uTexelSize*(3.2+uFogHalo*2.4)).rgb;
+        float l=dot(s,vec3(0.2126,0.7152,0.0722));
+        bloom+=s*smoothstep(0.62-uFogHalo*0.18,0.98,l);
+      }
     }
+    bloom/=9.0;
   }
-  bloom/=9.0;
-  vec3 c=aces((base+bloom*(0.52+uFogHalo*0.55)+vec3(0.62,0.74,0.98)*uFlash*0.55)*(1.12+uFlash*0.42));
+  vec3 c=aces((base+bloom*(uBloomStr+uFogHalo*0.55*step(0.001,uBloomStr))+vec3(0.62,0.74,0.98)*uFlash*0.55)*(1.12+uFlash*0.42));
   float luma=dot(c,vec3(0.299,0.587,0.114));
   c=mix(vec3(luma),c,0.88)*vec3(0.95,0.98,1.06);
-  vec2 d=vUv-0.5; c*=clamp(1.0-dot(d,d)*0.55,0.45,1.0);
-  float g=(fract(sin(dot(vUv*900.0+vec2(uTime*13.0,uTime*7.0),vec2(12.9898,78.233)))*43758.5453)-0.5)*0.016;
+  vec2 d=vUv-0.5; c*=clamp(1.0-dot(d,d)*uVigStr,0.45,1.0);
+  float g=(fract(sin(dot(vUv*900.0+vec2(uTime*13.0,uTime*7.0),vec2(12.9898,78.233)))*43758.5453)-0.5)*uGrainStr;
   outCol=vec4(clamp(c+g,0.0,1.0),1.0);
 }`;

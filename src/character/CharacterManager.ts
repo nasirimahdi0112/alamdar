@@ -1,4 +1,5 @@
 import CHARACTER_CONFIG, { CHARACTER_ORDER, CHARACTER_PROFILES } from '@/config/characterConfig';
+import { STORY_CHARACTER_ANCHORS, type StoryCharacterAnchor } from '@/config/cityLandmarks';
 import type { Flag } from '@/entities/Flag';
 import { MathUtils } from '@/math/MathUtils';
 import { Noise } from '@/math/Noise';
@@ -36,6 +37,7 @@ export class CharacterManager {
 
   private readonly playableCharacters: Map<CharacterType, Character> = new Map();
   private readonly savedStates: Map<CharacterType, SavedCharacterState> = new Map();
+  private readonly anchoredMeta: Map<string, StoryCharacterAnchor> = new Map();
   private readonly camera: Camera;
   private worldManager: WorldManager | null = null;
   private worldFlag: Flag | null = null;
@@ -94,12 +96,31 @@ export class CharacterManager {
     await this.spawnStreetNpcs(CHARACTER_CONFIG.LIMITS.DEFAULT_NPC_COUNT);
   }
 
-  /** تولید تا ۵۰ NPC با توزیع طبیعی در اطراف میدان مرکزی و پیاده‌روهای خیابان‌ها */
+  /** استقرار ۶ شخصیت اصلی داستان در مکان‌های رسمی + تولید NPCهای گشت‌زن در خیابان‌های شهر */
   public async spawnStreetNpcs(count: number): Promise<void> {
     const safeCount = Math.min(count, CHARACTER_CONFIG.LIMITS.MAX_NPCS);
     this.npcs.length = 0;
+    this.anchoredMeta.clear();
 
-    for (let i = 0; i < safeCount; i++) {
+    // ۱. استقرار ثابت شخصیت‌های اصلی داستان و همسایه شب اول روی مختصات واقعی و بدون برخورد
+    for (let i = 0; i < STORY_CHARACTER_ANCHORS.length; i++) {
+      const anchor = STORY_CHARACTER_ANCHORS[i];
+      const npc = this.factory.createCharacter(anchor.type, true);
+      await npc.init();
+      npc.isAnchoredStoryNpc = true;
+      npc.anchorDialogueTree = anchor.dialogueTree;
+      npc.anchorLabel =
+        this.playerCharacter && this.playerCharacter.type === anchor.type ? anchor.sameCharLabel : anchor.label;
+      npc.setPosition(new Vec3(anchor.position[0], anchor.position[1], anchor.position[2]));
+      npc.setRotation(anchor.rotation);
+      npc.animPhase = i * 1.1;
+      this.anchoredMeta.set(npc.id, anchor);
+      this.npcs.push(npc);
+    }
+
+    // ۲. تولید سایر شهروندان گشت‌زن در میدان مرکزی و پیاده‌روها
+    const wanderCount = Math.max(0, safeCount - STORY_CHARACTER_ANCHORS.length);
+    for (let i = 0; i < wanderCount; i++) {
       const type = CHARACTER_ORDER[i % CHARACTER_ORDER.length];
       const npc = this.factory.createCharacter(type, true);
       await npc.init();
@@ -175,6 +196,14 @@ export class CharacterManager {
     if (carriedFlag) {
       nextChar.pickUpFlag(carriedFlag);
       this.stateMachine.changeState('flag_carrying');
+    }
+
+    // به‌روزرسانی عنوان شخصیت‌های مستقر در صورت تطابق با شخصیت انتخاب‌شده بازیکن
+    for (const npc of this.npcs) {
+      const meta = this.anchoredMeta.get(npc.id);
+      if (meta) {
+        npc.anchorLabel = nextChar.type === meta.type ? meta.sameCharLabel : meta.label;
+      }
     }
   }
 
@@ -343,6 +372,19 @@ export class CharacterManager {
 
     for (let i = 0; i < this.npcs.length; i++) {
       const npc = this.npcs[i];
+      if (npc.isAnchoredStoryNpc) {
+        npc.velocity.set(0, 0, 0);
+        npc.animPhase += dt * 1.25;
+        const distPlayer = npc.position.distance(playerPos);
+        if (distPlayer < 9.5) {
+          const targetYaw = Math.atan2(playerPos.x - npc.position.x, playerPos.z - npc.position.z);
+          let diff = targetYaw - npc.rotation;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          npc.rotation += diff * Math.min(1, dt * 4.5);
+        }
+        continue;
+      }
       if (npc.npcWaitTimer > 0) {
         npc.npcWaitTimer -= dt;
         npc.velocity.set(0, 0, 0);

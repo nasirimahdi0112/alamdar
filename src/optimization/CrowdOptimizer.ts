@@ -18,6 +18,7 @@ export class CrowdOptimizer {
   private aiUpdateInterval: number = PERFORMANCE_CONFIG.CROWD.AI_UPDATE_INTERVAL;
   private impostorDistance: number = PERFORMANCE_CONFIG.CROWD.IMPOSTOR_DISTANCE;
   private cullDistance: number = PERFORMANCE_CONFIG.CROWD.CULL_DISTANCE;
+  private cullingEnabled = true;
 
   private aiCursor = 0;
   private aiTimer = 0;
@@ -46,6 +47,10 @@ export class CrowdOptimizer {
     return this.maxVisible;
   }
 
+  public setCullingEnabled(enabled: boolean): void {
+    this.cullingEnabled = enabled;
+  }
+
   /** حذف افراد دورتر از cullDistance و انتخاب حداکثر maxVisible فرد نزدیک‌ترین به دوربین */
   public update(cameraPosition: Vec3, entities: readonly CrowdEntity[]): CrowdEntity[] {
     const cullSq = this.cullDistance * this.cullDistance;
@@ -60,7 +65,7 @@ export class CrowdOptimizer {
       const dz = e.position.z - cameraPosition.z;
       const dSq = dx * dx + dz * dz;
       e.cameraDistSq = dSq;
-      if (dSq > cullSq) {
+      if (this.cullingEnabled && dSq > cullSq) {
         culled++;
       } else {
         candidates.push(e);

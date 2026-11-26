@@ -19,12 +19,17 @@ export class RainDrops {
   public readonly maxCount: number;
 
   private activeLimit = 0;
+  private renderCap = MAX_GPU_INSTANCES;
   private angleRad = 0;
   private centerX = 0;
   private centerZ = 0;
   private readonly gpuPacked: Float32Array;
   private packedCount = 0;
   private onGroundHit: ((x: number, y: number, z: number) => void) | null = null;
+
+  public setRenderCap(cap: number): void {
+    this.renderCap = Math.max(200, Math.min(MAX_GPU_INSTANCES, Math.round(cap)));
+  }
 
   public constructor(maxDrops: number = WEATHER_CONFIG.RAIN.MAX_DROPS) {
     this.maxCount = Math.max(1000, Math.min(maxDrops, WEATHER_CONFIG.RAIN.MAX_DROPS));
@@ -101,7 +106,7 @@ export class RainDrops {
     }
 
     // برای حفظ ۶۰ فریم، فقط بخش فعال تا سقف رندر/شبیه‌سازی مؤثر در شعاع ۵۰ متر به‌روزرسانی می‌شود
-    const simCount = Math.min(this.activeLimit, MAX_GPU_INSTANCES);
+    const simCount = Math.min(this.activeLimit, this.renderCap);
     const slantFactor = Math.tan(this.angleRad) * 9.5;
     const windX = wind.x * 0.72 + (wind.x >= 0 ? slantFactor * 0.35 : -slantFactor * 0.35);
     const windZ = wind.z * 0.72;
@@ -161,11 +166,11 @@ export class RainDrops {
     const fny = fy / fLen;
     const fnz = fz / fLen;
 
-    const simCount = Math.min(this.activeLimit, MAX_GPU_INSTANCES);
+    const simCount = Math.min(this.activeLimit, this.renderCap);
     const maxDistSq = 50 * 50;
     let outCount = 0;
 
-    for (let i = 0; i < simCount && outCount < MAX_GPU_INSTANCES; i++) {
+    for (let i = 0; i < simCount && outCount < this.renderCap; i++) {
       const o = i * 3;
       const px = this.positions[o];
       const py = this.positions[o + 1];

@@ -1,5 +1,7 @@
-import type { CharacterId } from '@/narrative/types';
+import type { CharacterId, StoryStateSnapshot } from '@/narrative/types';
+import { DialogueBranch } from './DialogueBranch';
 import { DialogueNode } from './DialogueNode';
+import type { DialogueSequence } from './DialogueSequence';
 import type { DialogueReward, NodeType, TreeConfig } from './types';
 
 /**
@@ -114,5 +116,33 @@ export class DialogueTree {
       if (node.choices.length > 0) choicePauses += 4;
     }
     return Math.max(5, Math.round(totalChars / 16 + choicePauses));
+  }
+
+  /** ساخت سریع درخت دیالوگ از یک زنجیره خطی DialogueSequence */
+  public static fromSequence(
+    id: string,
+    name: string,
+    description: string,
+    sequence: DialogueSequence,
+    characters: CharacterId[],
+    episode = 1,
+    act = 1
+  ): DialogueTree {
+    const nodes = sequence.build(null);
+    return new DialogueTree({
+      id,
+      name,
+      description,
+      rootNodeId: nodes[0]?.id ?? `${id}_1`,
+      episode,
+      act,
+      characters,
+      nodes,
+    });
+  }
+
+  /** انتخاب شاخه ورودی معتبر بر اساس وضعیت فعلی داستان */
+  public static resolveBranch(branches: readonly DialogueBranch[], state: StoryStateSnapshot): DialogueBranch | null {
+    return DialogueBranch.resolveBranch(branches, state);
   }
 }

@@ -1,12 +1,16 @@
+import { BatchRenderer } from './BatchRenderer';
+import { InstancingOptimizer } from './InstancingOptimizer';
 import type { InstancedGroup, RenderBatch, RenderItem } from './types';
 
 /**
  * بهینه‌ساز فراخوانی‌های رندر (Draw Calls):
- * مرتب‌سازی بر اساس متریال، ادغام هندسه‌های هم‌متریال و گروه‌بندی خودکار برای Instancing
+ * مرتب‌سازی بر اساس متریال، ادغام هندسه‌های هم‌متریال، اجرای BatchRenderer و پایش Instancing
  */
 export class DrawCallOptimizer {
   public readonly batches: Map<string, RenderBatch> = new Map();
   public readonly instancedObjects: Map<string, InstancedGroup> = new Map();
+  public readonly batchRenderer = new BatchRenderer();
+  public readonly instancingOptimizer = new InstancingOptimizer();
   public materialSort = true;
 
   private lastInputCount = 0;
@@ -46,6 +50,7 @@ export class DrawCallOptimizer {
     }
 
     const result: RenderBatch[] = [];
+    let packedInstances = 0;
     buckets.forEach((items, key) => {
       let totalVertices = 0;
       let totalIndices = 0;
@@ -69,10 +74,13 @@ export class DrawCallOptimizer {
       this.batches.set(key, batch);
       if (anyInstanced) {
         this.instancedObjects.set(key, { key, count: items.length, items });
+        packedInstances += items.length;
       }
       result.push(batch);
     });
 
+    this.batchRenderer.submitBatches(result);
+    this.instancingOptimizer.recordPackedCount(packedInstances);
     this.lastBatchCount = result.length;
     return result;
   }
@@ -94,5 +102,6 @@ export class DrawCallOptimizer {
   public dispose(): void {
     this.batches.clear();
     this.instancedObjects.clear();
+    this.instancingOptimizer.dispose();
   }
 }

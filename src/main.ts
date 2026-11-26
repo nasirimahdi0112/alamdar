@@ -58,7 +58,8 @@ class MainNightScene implements Scene {
     await this.flag.loadFlagImageTexture();
 
     this.engine.ui.loadingScreen.setProgress(86, 'شبیه‌سازی آیرودینامیک باد و نورپردازی خیابان‌ها...');
-    const initialEnv = getStageEnvironment(1);
+    const savedEp = this.engine.getNarrativeManager().getCurrentEpisode();
+    const initialEnv = getStageEnvironment(savedEp);
     const [wx, wy, wz] = initialEnv.windDirection;
     this.flag.cloth.setWindDirection(new Vec3(wx, wy, wz));
     this.flag.cloth.setWindStrength(initialEnv.windStrength);
@@ -100,6 +101,7 @@ class MainNightScene implements Scene {
       }
     });
     narrativeMgr.setOnEpisodeStart((ep) => {
+      dialogueMgr.registerEpisodeTrees(ep);
       world.setActiveEpisodeRegions(ep.unlockedRegions);
       this.engine.ui.updateEpisodeBadge(ep.number, ep.title);
       this.engine.ui.hud.setNightTitle(`اپیزود ${ep.number} · ${ep.title}`);
@@ -134,20 +136,18 @@ class MainNightScene implements Scene {
     initialChar.setPosition(new Vec3(0, 0, 5.2));
     this.engine.camera.setShowcaseView(initialChar.position);
 
-    // اتصال رویداد تغییر آب‌وهوا به EventBus و اعمال پروفایل محیطی مرحله ۱
     const weatherMgr = this.engine.getWeatherManager();
     weatherMgr.setOnWeatherChanged((st) => {
       this.engine.nightManager?.recordWeather(st.type);
-      this.engine.eventBus.emit('weather:changed', {
-        type: st.type,
-        temperature: st.temperature,
-        windStrength: st.windStrength,
-      });
+      if (st.rainIntensity >= 0.45) narrativeMgr.emitMajorEvent('first_rain');
+      this.engine.eventBus.emit('weather:changed', { type: st.type, temperature: st.temperature, windStrength: st.windStrength });
     });
 
-    this.applyStageEnvironment(1, true);
+    const curEp = narrativeMgr.episodeManager.getCurrentEpisode();
+    if (curEp) { world.setActiveEpisodeRegions(curEp.unlockedRegions); this.engine.ui.updateEpisodeBadge(curEp.number, curEp.title); }
+    this.applyStageEnvironment(savedEp, true);
     this.engine.setAudioPhysicsInputs(this.flag.cloth.windStrength, this.flag.cloth.getFlagVelocity());
-    this.engine.ui.hud.setNightTitle(`${this.engine.settings.nightTitle} · میدان مرکزی`);
+    this.engine.ui.hud.setNightTitle(`اپیزود ${savedEp} · ${this.engine.settings.nightTitle}`);
     this.engine.ui.updateCityStats(world.getBuildingCount(), world.lodManager.getVisibleCount());
     this.engine.ui.updateCameraMode(this.engine.camera.mode);
     this.engine.ui.loadingScreen.setProgress(98, 'آماده‌سازی منوی انتخاب شخصیت...');
@@ -479,8 +479,10 @@ async function bootstrap(): Promise<void> {
     selectMenu.dispose();
 
     engine.enterPlaying();
-    // نمایش کارت عنوان اپیزود ۱ («شب اول»)، کات‌سین شروع جنگ و آغاز اولین دیالوگ
-    void engine.getDialogueManager().playEpisodeIntro(1);
+    const nm = engine.getNarrativeManager();
+    if (nm.getCurrentEpisode() === 1 && !nm.storyState.isEpisodeCompleted(1) && nm.storyState.playTime < 5) {
+      void engine.getDialogueManager().playEpisodeIntro(1);
+    }
   } catch (err: unknown) {
     const message =
       err instanceof Error

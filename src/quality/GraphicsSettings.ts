@@ -7,6 +7,7 @@ const STORAGE_KEY = 'alamdar_graphics_settings_v11';
  * نگهداری، ذخیره و بازیابی تنظیمات جزئی گرافیک و عملکرد
  */
 export class GraphicsSettings {
+  public presetName = 'high';
   public resolution = 1.0;
   public shadowQuality = 3;
   public shadowResolution = 2048;
@@ -25,6 +26,7 @@ export class GraphicsSettings {
   public frameLimit = 60;
 
   public applyPreset(preset: QualitySettings): void {
+    this.presetName = preset.name;
     this.resolution = preset.resolution;
     this.shadowQuality = preset.shadowQuality;
     this.shadowResolution = preset.shadowResolution;
@@ -101,6 +103,7 @@ export class GraphicsSettings {
   public save(): void {
     try {
       const payload = {
+        presetName: this.presetName,
         resolution: this.resolution,
         shadowQuality: this.shadowQuality,
         shadowResolution: this.shadowResolution,
@@ -128,7 +131,8 @@ export class GraphicsSettings {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return false;
-      const parsed = JSON.parse(raw) as Partial<Record<GraphicsSettingKey, number | boolean>>;
+      const parsed = JSON.parse(raw) as Partial<Record<GraphicsSettingKey | 'presetName', number | boolean | string>>;
+      if (typeof parsed.presetName === 'string') this.presetName = parsed.presetName;
       const keys: readonly GraphicsSettingKey[] = [
         'resolution', 'shadowQuality', 'shadowResolution', 'antiAliasing', 'textureQuality',
         'lodBias', 'crowdDensity', 'particleDensity', 'postProcessing', 'bloom',
@@ -136,7 +140,7 @@ export class GraphicsSettings {
       ];
       for (const k of keys) {
         const val = parsed[k];
-        if (val !== undefined) this.setSetting(k, val);
+        if (val !== undefined && typeof val !== 'string') this.setSetting(k, val);
       }
       return true;
     } catch {

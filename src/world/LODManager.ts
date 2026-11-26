@@ -13,6 +13,8 @@ export class LODManager {
   public readonly cullDist: number;
 
   private visibleCount = 0;
+  private lodBias = 1.0;
+  private cullingEnabled = true;
 
   public constructor() {
     this.highDetailDist = WORLD_CONFIG.LOD.HIGH_DETAIL_DISTANCE;
@@ -21,18 +23,31 @@ export class LODManager {
     this.cullDist = WORLD_CONFIG.LOD.CULL_DISTANCE;
   }
 
-  /** محاسبه سطح LOD مناسب بر اساس فاصله اقلیدسی از دوربین */
+  public setLODBias(bias: number): void {
+    this.lodBias = Math.max(0.35, Math.min(2.0, bias));
+  }
+
+  public getLODBias(): number {
+    return this.lodBias;
+  }
+
+  public setCullingEnabled(enabled: boolean): void {
+    this.cullingEnabled = enabled;
+  }
+
+  /** محاسبه سطح LOD مناسب بر اساس فاصله اقلیدسی از دوربین و ضریب کیفیت (LOD Bias) */
   public getLODLevel(distance: number): LODLevel {
-    if (distance < this.highDetailDist) {
+    const effDist = distance / this.lodBias;
+    if (effDist < this.highDetailDist) {
       return 0;
     }
-    if (distance < this.mediumDetailDist) {
+    if (effDist < this.mediumDetailDist) {
       return 1;
     }
-    if (distance < this.lowDetailDist) {
+    if (effDist < this.lowDetailDist) {
       return 2;
     }
-    if (distance < this.cullDist) {
+    if (effDist < this.cullDist || !this.cullingEnabled) {
       return 3;
     }
     return 4; // خارج از محدوده دید (Cull)

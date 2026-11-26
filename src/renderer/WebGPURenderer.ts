@@ -10,8 +10,9 @@ import type { Camera } from './Camera';
 import { CharacterGPURenderer } from './CharacterGPURenderer';
 import { InstancedRenderer } from './InstancedRenderer';
 import { Pipeline, type PipelineLayouts } from './Pipeline';
-import { Renderer } from './Renderer';
+import { type PostProcessOptions, Renderer } from './Renderer';
 import { ShaderModule } from './ShaderModule';
+import { ShadowMap } from './ShadowMap';
 import { TextureManager } from './TextureManager';
 import { WebGPUWeatherPass } from './WebGPUWeatherPass';
 import buildingFragWgsl from './shaders/building.frag.wgsl';
@@ -27,21 +28,8 @@ import skyVertWgsl from './shaders/sky.vert.wgsl';
 import streetFragWgsl from './shaders/street.frag.wgsl';
 import streetVertWgsl from './shaders/street.vert.wgsl';
 
-interface GpuMesh {
-  readonly pos: GPUBuffer;
-  readonly norm: GPUBuffer;
-  readonly uv: GPUBuffer;
-  readonly weight?: GPUBuffer;
-  readonly idx: GPUBuffer;
-  readonly indexCount: number;
-}
-
-interface InstancedDraw {
-  readonly mesh: GpuMesh;
-  readonly instBuf: GPUBuffer;
-  readonly count: number;
-  readonly bindGroup: GPUBindGroup;
-}
+interface GpuMesh { readonly pos: GPUBuffer; readonly norm: GPUBuffer; readonly uv: GPUBuffer; readonly weight?: GPUBuffer; readonly idx: GPUBuffer; readonly indexCount: number; }
+interface InstancedDraw { readonly mesh: GpuMesh; readonly instBuf: GPUBuffer; readonly count: number; readonly bindGroup: GPUBindGroup; }
 
 const IDENTITY_MAT = Mat4.identity().toArray();
 const SCENE_FORMAT: GPUTextureFormat = 'rgba8unorm';
@@ -59,6 +47,7 @@ export class WebGPURenderer extends Renderer {
   private shaderModule: ShaderModule | null = null;
   private layouts: PipelineLayouts | null = null;
   private postProcessing: PostProcessing | null = null;
+  private shadowMap: ShadowMap | null = null;
   private characterRenderer: CharacterGPURenderer | null = null;
   private crowdRenderer: InstancedRenderer | null = null;
   private weatherRenderer: WebGPUWeatherPass | null = null;
@@ -104,8 +93,25 @@ export class WebGPURenderer extends Renderer {
   private readonly lightsData = new Float32Array(4 + 16 * 8);
   private readonly objectData = new Float32Array(20);
 
-  public getBackendName(): GraphicsBackend {
-    return 'WebGPU';
+  public getBackendName(): GraphicsBackend { return 'WebGPU'; }
+
+  public override setShadowQuality(level: number): void {
+    super.setShadowQuality(level);
+    if (this.device && this.shadowQuality > 0 && !this.shadowMap) {
+      const res = [512, 512, 1024, 2048, 2048][this.shadowQuality] ?? 2048;
+      this.shadowMap = new ShadowMap(res); this.shadowMap.init(this.device);
+    } else if (this.shadowQuality === 0 && this.shadowMap) {
+      this.shadowMap.dispose(); this.shadowMap = null;
+    }
+  }
+
+  public override setPostProcessOptions(opts: Partial<PostProcessOptions>): void {
+    super.setPostProcessOptions(opts);
+    this.postProcessing?.setOptions(this.postOptions);
+  }
+
+  public override setCullingEnabled(enabled: boolean): void {
+    this.cullingSystem.setEnabled(enabled);
   }
 
   public async init(canvas: HTMLCanvasElement): Promise<boolean> {
@@ -158,13 +164,8 @@ export class WebGPURenderer extends Renderer {
       this.lightsUbo = this.bufferManager.createUniformBuffer(this.lightsData.byteLength, 'lights-ubo');
 
       this.globalBindGroup = device.createBindGroup({
-        label: 'global-bg',
-        layout: this.layouts.globalLayout,
-        entries: [
-          { binding: 0, resource: { buffer: this.cameraUbo } },
-          { binding: 1, resource: { buffer: this.sceneUbo } },
-          { binding: 2, resource: { buffer: this.lightsUbo } },
-        ],
+        label: 'global-bg', layout: this.layouts.globalLayout,
+        entries: [{ binding: 0, resource: { buffer: this.cameraUbo } }, { binding: 1, resource: { buffer: this.sceneUbo } }, { binding: 2, resource: { buffer: this.lightsUbo } }],
       });
 
       const skyGeo = Renderer.buildSkySphereGeometry(480);
@@ -174,7 +175,8 @@ export class WebGPURenderer extends Renderer {
 
       this.postProcessing = new PostProcessing(this);
       this.postProcessing.init(canvas.width || window.innerWidth, canvas.height || window.innerHeight, device, SCENE_FORMAT, canvasFormat);
-
+      this.postProcessing.setOptions(this.postOptions);
+      if (this.shadowQuality > 0) { this.shadowMap = new ShadowMap(2048); this.shadowMap.init(device); }
       this.characterRenderer = new CharacterGPURenderer(device, this.bufferManager, this.textureManager);
       await this.characterRenderer.init(this.shaderModule, this.layouts, SCENE_FORMAT);
       this.crowdRenderer = new InstancedRenderer(device, this.layouts.globalLayout, SCENE_FORMAT, MSAA_SAMPLE_COUNT);
@@ -183,8 +185,7 @@ export class WebGPURenderer extends Renderer {
       await this.weatherRenderer.init(this.shaderModule);
       this.drawCallOptimizer.init(); this.cullingSystem.init();
       this.resize(canvas.width || window.innerWidth, canvas.height || window.innerHeight);
-      this.initialized = true;
-      return true;
+      this.initialized = true; return true;
     } catch {
       this.dispose();
       return false;
@@ -312,17 +313,9 @@ export class WebGPURenderer extends Renderer {
   }
 
   private syncDynamicBuildings(w: WorldRenderBatch): void {
-    const entries: ReadonlyArray<readonly [string, MeshData]> = [
-      ['brick', w.brickBuildingsMesh],
-      ['plaster', w.plasterBuildingsMesh],
-      ['concrete', w.concreteBuildingsMesh],
-      ['window', w.buildingWindowsMesh],
-    ];
+    const entries: ReadonlyArray<readonly [string, MeshData]> = [['brick', w.brickBuildingsMesh], ['plaster', w.plasterBuildingsMesh], ['concrete', w.concreteBuildingsMesh], ['window', w.buildingWindowsMesh]];
     for (const [key, mesh] of entries) {
-      if (this.lastDynamicRefs.get(key) !== mesh) {
-        this.setMesh(key, mesh, true);
-        this.lastDynamicRefs.set(key, mesh);
-      }
+      if (this.lastDynamicRefs.get(key) !== mesh) { this.setMesh(key, mesh, true); this.lastDynamicRefs.set(key, mesh); }
     }
   }
 
@@ -422,12 +415,11 @@ export class WebGPURenderer extends Renderer {
     const swapView = this.context.getCurrentTexture().createView();
     const encoder = this.device.createCommandEncoder({ label: 'frame-enc' });
 
-    // پاس عمق سایه کاراکتر و افراد نزدیک جمعیت (<۵۰ متر) پیش از رندر اصلی صحنه
-    if (scene.characterBatch && this.characterRenderer) {
-      this.characterRenderer.renderShadowPass(encoder, scene.characterBatch, scene.lightDirection);
-    }
-    if (scene.crowdBatch && this.crowdRenderer) {
-      this.crowdRenderer.renderShadowPass(encoder, scene.crowdBatch, scene.lightDirection);
+    // پاس عمق سایه نور ماه، کاراکتر و افراد نزدیک جمعیت (در صورت فعال بودن کیفیت سایه‌ها)
+    if (this.shadowQuality > 0) {
+      this.shadowMap?.updateLightMatrix(camera.target, scene.lightDirection);
+      if (scene.characterBatch && this.characterRenderer) this.characterRenderer.renderShadowPass(encoder, scene.characterBatch, scene.lightDirection);
+      if (scene.crowdBatch && this.crowdRenderer) this.crowdRenderer.renderShadowPass(encoder, scene.crowdBatch, scene.lightDirection);
     }
 
     const pass = encoder.beginRenderPass({
@@ -484,7 +476,7 @@ export class WebGPURenderer extends Renderer {
   }
 
   public dispose(): void {
-    this.drawCallOptimizer.dispose(); this.cullingSystem.dispose();
+    this.drawCallOptimizer.dispose(); this.cullingSystem.dispose(); this.shadowMap?.dispose(); this.shadowMap = null;
     this.weatherRenderer?.dispose(); this.crowdRenderer?.dispose(); this.characterRenderer?.dispose(); this.postProcessing?.dispose();
     this.msaaColorTex?.destroy(); this.sceneColorTex?.destroy(); this.depthTex?.destroy();
     for (const m of this.meshes.values()) { m.pos.destroy(); m.norm.destroy(); m.uv.destroy(); m.weight?.destroy(); m.idx.destroy(); }

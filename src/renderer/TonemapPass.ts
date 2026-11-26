@@ -61,8 +61,9 @@ fn main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
   let vig = clamp(1.0 - dot(centered, centered) * vignetteStrength, 0.45, 1.0);
   color = color * vig;
 
-  // نویز بسیار ظریف سینمایی (Film Grain)
-  let grain = (fract(sin(dot(uv * 900.0 + vec2<f32>(time * 13.0, time * 7.0), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
+  // نویز بسیار ظریف سینمایی (Film Grain) قابل تنظیم
+  let grainStrength = params.weatherPost.w;
+  let grain = (fract(sin(dot(uv * 900.0 + vec2<f32>(time * 13.0, time * 7.0), vec2<f32>(12.9898, 78.233))) * 43758.5453) - 0.5) * grainStrength;
   color = clamp(color + vec3<f32>(grain), vec3<f32>(0.0), vec3<f32>(1.0));
 
   return vec4<f32>(color, 1.0);
@@ -73,6 +74,7 @@ export class TonemapPass {
   public exposure = 1.12;
   public bloomIntensity = 0.5;
   public vignetteIntensity = 0.58;
+  public grainIntensity = 0.018;
 
   private device: GPUDevice | null = null;
   private sampler: GPUSampler | null = null;
@@ -141,9 +143,9 @@ export class TonemapPass {
     this.paramsData[2] = vig;
     this.paramsData[3] = elapsedTime;
     this.paramsData[4] = lightningFlash;
-    this.paramsData[5] = fogHalo;
+    this.paramsData[5] = this.bloomIntensity > 0.001 ? fogHalo : 0;
     this.paramsData[6] = cineActive ? (cinematicPost?.letterboxRatio ?? 0) : 0;
-    this.paramsData[7] = cineActive ? (cinematicPost?.grainIntensity ?? 0) : 0;
+    this.paramsData[7] = cineActive ? Math.max(this.grainIntensity, cinematicPost?.grainIntensity ?? 0) : this.grainIntensity;
     this.device.queue.writeBuffer(this.paramsUbo, 0, this.paramsData);
 
     const bg = this.device.createBindGroup({

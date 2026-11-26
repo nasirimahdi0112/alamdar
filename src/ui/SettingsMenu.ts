@@ -33,6 +33,8 @@ export class SettingsMenu {
   private stageProfile: StageEnvironmentProfile = getStageEnvironment(1);
   private onChange: ((settings: GameSettings) => void) | null = null;
   private onReset: (() => GameSettings) | null = null;
+  private onOpenQuality: (() => void) | null = null;
+  private onResetProgress: (() => void) | null = null;
 
   public constructor(parent: HTMLElement = document.body) {
     this.backdrop = document.createElement('div');
@@ -118,6 +120,9 @@ export class SettingsMenu {
     this.onChange = onChange;
     this.onReset = onReset;
   }
+
+  public setOpenQualitySettingsCallback(cb: () => void): void { this.onOpenQuality = cb; }
+  public setResetProgressCallback(cb: () => void): void { this.onResetProgress = cb; }
 
   public setStageEnvironment(profile: StageEnvironmentProfile): void {
     this.stageProfile = profile;
@@ -282,6 +287,19 @@ export class SettingsMenu {
       s.enableMotionBlur = v;
       this.emitChange();
     });
+    if (this.onOpenQuality) {
+      const row = this.createRow('تنظیمات پیشرفته کیفیت و عملکرد (F5)', 'پریست‌های گرافیکی، رزولوشن پویا، سایه‌ها، ضدالیاس و محدودیت فریم');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'settings-done-btn';
+      btn.textContent = 'باز کردن کیفیت و عملکرد';
+      btn.onclick = () => {
+        this.hide();
+        this.onOpenQuality?.();
+      };
+      row.appendChild(btn);
+      this.bodyEl.appendChild(row);
+    }
   }
 
   private renderDisplayTab(s: GameSettings): void {
@@ -301,7 +319,7 @@ export class SettingsMenu {
       s.showControlHints = v;
       this.emitChange();
     });
-    this.addToggle('نقشه حرارتی تراکم جمعیت', 'لایه حرارتی جمعیت روی مینی‌مپ (کلید F1)', s.showCrowdHeatmap, (v) => {
+    this.addToggle('نقشه حرارتی تراکم جمعیت', 'لایه حرارتی جمعیت روی مینی‌مپ (کلید F6)', s.showCrowdHeatmap, (v) => {
       s.showCrowdHeatmap = v;
       this.emitChange();
     });
@@ -319,6 +337,20 @@ export class SettingsMenu {
         this.emitChange();
       }
     );
+    if (this.onResetProgress) {
+      const row = this.createRow('شروع بازی جدید (پاک‌سازی پیشرفت)', 'بازنشانی داستان، مأموریت‌ها و ۲۰۰ شب از شب اول (با حفظ تنظیمات)');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'settings-reset-btn';
+      btn.textContent = 'شروع از شب اول';
+      let armed = false;
+      btn.onclick = () => {
+        if (!armed) { armed = true; btn.textContent = '⚠️ کلیک مجدد برای تأیید'; return; }
+        this.onResetProgress?.();
+      };
+      row.appendChild(btn);
+      this.bodyEl.appendChild(row);
+    }
   }
 
   private renderStageBanner(): void {

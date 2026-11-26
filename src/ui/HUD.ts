@@ -376,7 +376,7 @@ export class HUD {
       ctx.fillRect(lx - 1, ly - 1, 2, 2);
     }
 
-    // لایه نقشه حرارتی تراکم جمعیت (فعال با کلید F1)
+    // لایه نقشه حرارتی تراکم جمعیت (فعال با کلید F6)
     if (densityMap) {
       const n = densityMap.gridSize;
       const cs = densityMap.cellSize;

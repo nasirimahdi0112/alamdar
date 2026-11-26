@@ -23,7 +23,12 @@ export class ParticleSystem {
   private readonly pool: PooledParticle[] = [];
   private readonly packedPositions: Float32Array;
   private activeCount = 0;
+  private densityScale = 1.0;
   private rng = Noise.random(5151);
+
+  public setDensityScale(scale: number): void {
+    this.densityScale = Math.max(0.1, Math.min(1.0, scale));
+  }
 
   public constructor(maxParticles = 180) {
     this.maxParticles = maxParticles;
@@ -57,9 +62,10 @@ export class ParticleSystem {
   /** به‌روزرسانی موقعیت ذرات در جهت باد و بازیافت ذرات دورشده از دوربین (بدون new) */
   public update(dt: number, cameraPosition: Vec3, windDirection: Vec3, windStrength: number): void {
     const windSpeed = 0.25 + windStrength * 0.22;
+    const limit = Math.max(8, Math.round(this.pool.length * this.densityScale));
     let count = 0;
 
-    for (let i = 0; i < this.pool.length; i++) {
+    for (let i = 0; i < limit; i++) {
       const p = this.pool[i];
       if (!p.active) {
         this.respawnParticle(p, cameraPosition);

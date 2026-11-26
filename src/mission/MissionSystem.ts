@@ -51,15 +51,16 @@ export class MissionSystem {
       return dist <= obj.radius ? obj.targetValue : null;
     });
 
-    // ۲. حمل پرچم (مدت زمان یا حمل پرچم تا مقصد)
+    // ۲. حمل پرچم (رساندن پرچم به مقصد یا نگه داشتن پرچم برای مدت مشخص در محدوده)
     this.objectiveHandlers.set('CARRY_FLAG', (obj, frame) => {
       if (!frame.isCarryingFlag) return null;
       if (obj.location) {
         const dx = frame.playerPosition.x - obj.location.x;
         const dz = frame.playerPosition.z - obj.location.z;
-        return Math.hypot(dx, dz) <= obj.radius ? obj.targetValue : null;
+        const allowedRadius = obj.targetValue <= 1 ? obj.radius : Math.max(obj.radius, 22);
+        if (Math.hypot(dx, dz) > allowedRadius) return null;
       }
-      return obj.currentValue + frame.dt;
+      return obj.targetValue <= 1 ? obj.targetValue : obj.currentValue + frame.dt;
     });
 
     // ۳. جمع کردن جمعیت در اطراف بازیکن یا در سطح شهر

@@ -23,7 +23,7 @@ import { WeatherManager } from '@/weather/WeatherManager';
 import { WorldManager } from '@/world/WorldManager';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
-import { createNightWorldBridge, updateEngineMissionFrame } from './NightBridge';
+import { createNightWorldBridge, handleEpisodeCompleteCutscene, resetSavedGameProgress, updateEngineMissionFrame } from './NightBridge';
 import { disposePerformanceSuite, initPerformanceSuite, updatePerformanceFrame, type PerformanceSuite } from './PerformanceBridge';
 import { SceneManager } from './SceneManager';
 import { applySettingsToSubsystems } from './SettingsApplier';
@@ -124,6 +124,7 @@ export class Engine {
       ui: this.ui, activeFlag: this.activeFlag, cinematicManager: this.cinematicManager,
       crowdManager: this.crowdManager,
     }, persist);
+    if (persist) this.renderer?.setPostProcessOptions({ filmGrain: this.settings.enableFilmGrain, vignette: this.settings.enableVignette });
   }
 
   /** دریافت داده‌های لحظه‌ای باد و سرعت پرچم از صحنه برای به‌روزرسانی سیستم صوتی */
@@ -283,6 +284,7 @@ export class Engine {
         return this.settings;
       }
     );
+    this.ui.settingsMenu.setResetProgressCallback(() => resetSavedGameProgress(this.boundBeforeUnload));
 
     // راه‌اندازی سیستم کات‌سین سینمایی، دوربین پیشرفته، ترنزیشن‌ها و افکت‌های پس‌پردازش
     this.cinematicManager = new CinematicManager(this.audioManager);
@@ -316,14 +318,11 @@ export class Engine {
         await this.cinematicManager.playCutscene(cutsceneId);
       }
     });
-    this.narrativeManager.setOnEpisodeComplete((ep) => {
-      const epTag = String(ep).padStart(2, '0');
-      this.cinematicManager?.queueCutscene(ep === 10 ? 'ending_a' : `ep${epTag}_c3`);
-    });
+    this.narrativeManager.setOnEpisodeComplete((ep) => handleEpisodeCompleteCutscene(this, ep));
     this.narrativeManager.setOnMajorEvent((evName) => this.cinematicManager?.triggerByEvent(evName));
+    this.applySettings(this.settings, false);
     this.performanceSuite = await initPerformanceSuite(this, () => this.canvas);
     this.performanceManager = this.performanceSuite.manager;
-    this.applySettings(this.settings, false);
 
     // ایجاد حلقه اصلی با همگام‌سازی فیزیک، اسلوموشن سینمایی، کاراکترها، محیط شهری، صدا و رندر
     this.gameLoop = new GameLoop(
@@ -391,6 +390,7 @@ export class Engine {
       },
       this.time
     );
+    this.gameLoop.setFrameLimiter((ts) => this.performanceManager?.qualityManager.frameLimiter.update(ts) ?? true);
 
     window.addEventListener('resize', this.boundResize);
     window.addEventListener('beforeunload', this.boundBeforeUnload);
@@ -447,10 +447,11 @@ export class Engine {
   private syncCanvasSize(): { width: number; height: number } {
     if (!this.canvas) return { width: 1, height: 1 };
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const scale = this.performanceManager?.qualityManager.resolutionScaler.getScale() ?? 1;
     const cssWidth = Math.max(this.canvas.clientWidth || window.innerWidth, 1);
     const cssHeight = Math.max(this.canvas.clientHeight || window.innerHeight, 1);
-    const pixelWidth = Math.floor(cssWidth * dpr);
-    const pixelHeight = Math.floor(cssHeight * dpr);
+    const pixelWidth = Math.max(320, Math.floor(cssWidth * dpr * scale));
+    const pixelHeight = Math.max(180, Math.floor(cssHeight * dpr * scale));
 
     if (this.canvas.width !== pixelWidth || this.canvas.height !== pixelHeight) {
       this.canvas.width = pixelWidth;

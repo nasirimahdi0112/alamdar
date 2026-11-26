@@ -17,6 +17,7 @@ export class GameLoop {
   private rafId: number | null = null;
   private accumulator = 0;
   private pausedByVisibility = false;
+  private frameLimiter: ((timestamp: number) => boolean) | null = null;
 
   private readonly boundTick: (timestamp: number) => void;
   private readonly boundVisibilityChange: () => void;
@@ -38,6 +39,11 @@ export class GameLoop {
   /** دریافت آبجکت زمان موتور */
   public getTime(): Time {
     return this.time;
+  }
+
+  /** اتصال محدودکننده فریم‌ریت (FrameLimiter) به حلقه اصلی رندر */
+  public setFrameLimiter(limiter: ((timestamp: number) => boolean) | null): void {
+    this.frameLimiter = limiter;
   }
 
   /** آغاز حلقه اصلی بازی */
@@ -104,6 +110,11 @@ export class GameLoop {
   /** تیک فریم در requestAnimationFrame */
   private tick(timestamp: number): void {
     if (this.state !== LoopState.RUNNING) {
+      return;
+    }
+
+    if (this.frameLimiter && !this.frameLimiter(timestamp)) {
+      this.rafId = window.requestAnimationFrame(this.boundTick);
       return;
     }
 

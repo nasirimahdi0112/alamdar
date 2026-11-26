@@ -77,11 +77,36 @@ export function detectNewlyDiscoveredLandmarks(
 /** شناسایی مأموریت‌های مخفی واجد شرایط فعال‌سازی در لحظه */
 export function findTriggeredHiddenMissions(system: MissionSystem, frame: MissionWorldFrame): Mission[] {
   const triggered: Mission[] = [];
+  const distToPlaza = Math.hypot(frame.playerPosition.x, frame.playerPosition.z);
+
   const midnight = system.getMission('hidden_midnight');
-  if (midnight && midnight.state.isLocked() && (frame.timeOfDay >= 23.2 || frame.timeOfDay <= 1.2)) {
-    if (Math.hypot(frame.playerPosition.x, frame.playerPosition.z) <= 15) triggered.push(midnight);
+  if (midnight && midnight.state.isLocked() && (frame.timeOfDay >= 23.2 || frame.timeOfDay <= 1.2) && distToPlaza <= 15) {
+    triggered.push(midnight);
   }
   const rainVoice = system.getMission('hidden_rain_voice');
-  if (rainVoice && rainVoice.state.isLocked() && frame.rainIntensity >= 0.6) triggered.push(rainVoice);
+  if (rainVoice && rainVoice.state.isLocked() && frame.rainIntensity >= 0.6) {
+    triggered.push(rainVoice);
+  }
+  const lastStanding = system.getMission('hidden_last_standing');
+  if (
+    lastStanding &&
+    lastStanding.state.isLocked() &&
+    frame.currentEpisode >= 8 &&
+    frame.timeOfDay >= 2.0 &&
+    frame.timeOfDay <= 5.5 &&
+    distToPlaza <= 20
+  ) {
+    triggered.push(lastStanding);
+  }
+  const night201 = system.getMission('hidden_201_nights');
+  if (
+    night201 &&
+    night201.state.isLocked() &&
+    system.getMission('hidden_midnight')?.state.isCompleted() &&
+    system.getMission('hidden_rain_voice')?.state.isCompleted() &&
+    system.getMission('hidden_last_standing')?.state.isCompleted()
+  ) {
+    triggered.push(night201);
+  }
   return triggered;
 }

@@ -15,7 +15,9 @@ import { EpisodeTitleCard } from '@/ui/EpisodeTitleCard';
 import { MemoryJournal } from '@/ui/MemoryJournal';
 import { RelationshipTracker } from '@/ui/RelationshipTracker';
 import { DialogueAudio } from './DialogueAudio';
+import type { DialogueBranch } from './DialogueBranch';
 import type { DialogueNode } from './DialogueNode';
+import type { DialogueSequence } from './DialogueSequence';
 import { DialogueSystem } from './DialogueSystem';
 import { DialogueTree } from './DialogueTree';
 import { DialogueUI } from './DialogueUI';
@@ -142,6 +144,32 @@ export class DialogueManager {
     }
   }
 
+  /** ثبت یک زنجیره خطی DialogueSequence به عنوان درخت دیالوگ آماده اجرا */
+  public registerSequence(
+    id: string,
+    name: string,
+    description: string,
+    sequence: DialogueSequence,
+    characters: CharacterId[],
+    episode = 1,
+    act = 1
+  ): void {
+    if (this.dialogueSystem.hasTree(id)) return;
+    const tree = DialogueTree.fromSequence(id, name, description, sequence, characters, episode, act);
+    this.dialogueSystem.registerTree(id, tree);
+  }
+
+  /** انتخاب و اجرای خودکار مناسب‌ترین شاخه دیالوگ بر اساس شرایط داستان و اولویت */
+  public async startBranchedDialogue(
+    branches: readonly DialogueBranch[],
+    npc?: Character | null
+  ): Promise<boolean> {
+    const resolved = DialogueTree.resolveBranch(branches, this.narrativeManager.getStoryState());
+    if (!resolved) return false;
+    await this.startDialogue(resolved.entryNodeId, npc);
+    return true;
+  }
+
   /** شروع یک اپیزود کامل: نمایش کارت عنوان اپیزود، پخش کات‌سین افتتاحیه و سپس آغاز دیالوگ */
   public async playEpisodeIntro(episodeNumber: number): Promise<void> {
     const episode = await this.narrativeManager.startEpisode(episodeNumber);
@@ -176,6 +204,10 @@ export class DialogueManager {
     this.active = true;
     this.activeNpc = npc ?? null;
     this.activeSpeakers.clear();
+    if (npc && npc.anchorDialogueTree !== 'npc_street_citizen') {
+      const speakerId = npc.type.toUpperCase() as CharacterId;
+      this.activeSpeakers.add(speakerId);
+    }
     this.currentDialogue = this.dialogueSystem.activeTree;
 
     this.audio.startDialogue();

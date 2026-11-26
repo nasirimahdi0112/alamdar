@@ -55,10 +55,9 @@ export class AudioManager {
   private cinematicDuckActive = false;
   private readonly emptyAnalyserData = new Uint8Array(64);
   private readonly pendingVolumes: Record<ChannelName, number> = { ...CHANNELS };
+  private readonly lastListenerPos = new Vec3(0, 1.7, 0);
 
-  private constructor() {
-    this.contextManager = new AudioContextManager();
-  }
+  private constructor() { this.contextManager = new AudioContextManager(); }
 
   /** دریافت نمونه یکتای AudioManager */
   public static getInstance(): AudioManager {
@@ -163,17 +162,13 @@ export class AudioManager {
   }
 
   private startAllLayers(): void {
-    if (this.started || !this.graphBuilt) {
-      return;
-    }
-    this.windSound?.start();
-    this.flagFlapSound?.start();
-    this.ambientNight?.start();
-    this.crowdMurmur?.start();
-    this.musicEngine?.start();
-    this.rainSound?.start();
-    this.windStormSound?.start();
-    this.snowSound?.start();
+    if (this.started || !this.graphBuilt) return;
+    this.windSound?.start(); this.flagFlapSound?.start(); this.ambientNight?.start();
+    this.crowdMurmur?.start(); this.musicEngine?.start(); this.rainSound?.start();
+    this.windStormSound?.start(); this.snowSound?.start();
+    const o = this.lastListenerPos;
+    this.optimizer.registerBed(5, o); this.optimizer.registerBed(5, o); this.optimizer.registerBed(4, o);
+    this.optimizer.registerBed(4, o); this.optimizer.registerBed(3, o); this.optimizer.registerBed(3, o);
     this.started = true;
   }
 
@@ -266,37 +261,36 @@ export class AudioManager {
 
   /** به‌روزرسانی موقعیت دوربین برای فضاسازی صوتی سه‌بعدی */
   public updateListener(position: Vec3, forward: Vec3, up: Vec3): void {
+    this.lastListenerPos.copy(position);
     this.spatialAudio?.updateListenerPosition(position, forward, up);
     this.optimizer.update(position);
   }
 
   /** تقویت صدای شلاق پارچه هنگام حمل مستقیم پرچم نزدیک کاراکتر */
-  public setFlagCarriedBoost(carried: boolean): void {
-    this.flagCarryAudioBoost = carried ? 1.45 : 1.0;
-  }
+  public setFlagCarriedBoost(carried: boolean): void { this.flagCarryAudioBoost = carried ? 1.45 : 1.0; }
 
   /** پخش صدای قدم کاراکتر بر اساس سطح زیر پا و سرعت حرکت */
   public playCharacterFootstep(surface: 'stone' | 'asphalt', speed: number): void {
     if (!this.characterAudio || !this.contextManager.isUnlocked() || this.muted) return;
-    this.characterAudio.playFootstep(surface, speed);
+    if (this.optimizer.registerTransient(2, this.lastListenerPos, 240) !== -1) this.characterAudio.playFootstep(surface, speed);
   }
 
   /** پخش صدای پرش یا فرود کاراکتر */
   public playCharacterJump(type: 'takeoff' | 'land'): void {
     if (!this.characterAudio || !this.contextManager.isUnlocked() || this.muted) return;
-    this.characterAudio.playJump(type);
+    if (this.optimizer.registerTransient(3, this.lastListenerPos, 350) !== -1) this.characterAudio.playJump(type);
   }
 
   /** پخش صدای برداشتن یا کاشتن پرچم */
   public playFlagAction(action: 'pickup' | 'drop'): void {
     if (!this.characterAudio || !this.contextManager.isUnlocked() || this.muted) return;
-    this.characterAudio.playFlagAction(action);
+    if (this.optimizer.registerTransient(5, this.lastListenerPos, 520) !== -1) this.characterAudio.playFlagAction(action);
   }
 
   /** پخش صدای تعامل با NPC */
   public playInteract(): void {
     if (!this.characterAudio || !this.contextManager.isUnlocked() || this.muted) return;
-    this.characterAudio.playInteract();
+    if (this.optimizer.registerTransient(4, this.lastListenerPos, 400) !== -1) this.characterAudio.playInteract();
   }
 
   /** به‌روزرسانی صدای تنفس و خستگی کاراکتر */
@@ -308,12 +302,9 @@ export class AudioManager {
   /** به‌روزرسانی لایه‌های صوتی آب‌وهوا (باران، برف، زوزه طوفان و خفه‌شدن صداها در برف/کولاک) */
   public updateWeatherAudio(dt: number, rainIntensity: number, snowIntensity: number, stormWind: number, muffle: number): void {
     if (!this.started || !this.graphBuilt || !this.contextManager.isUnlocked()) return;
-    this.rainSound?.setIntensity(rainIntensity);
-    this.rainSound?.update(dt);
-    this.snowSound?.setIntensity(snowIntensity);
-    this.snowSound?.update(dt);
-    this.windStormSound?.setIntensity(stormWind);
-    this.windStormSound?.update(dt);
+    this.rainSound?.setIntensity(rainIntensity); this.rainSound?.update(dt);
+    this.snowSound?.setIntensity(snowIntensity); this.snowSound?.update(dt);
+    this.windStormSound?.setIntensity(stormWind); this.windStormSound?.update(dt);
     if (Math.abs(this.weatherMuffle - muffle) > 0.04 && this.mixer && !this.dialogueDuckActive) {
       this.weatherMuffle = muffle;
       const crowdScale = Math.max(0.42, 1.0 - muffle * 0.55);
@@ -324,7 +315,7 @@ export class AudioManager {
   /** پخش صدای رعد با تأخیر فیزیکی بر اساس فاصله صاعقه */
   public playThunder(distanceMeters: number): void {
     if (!this.thunderSound || !this.contextManager.isUnlocked() || this.muted) return;
-    this.thunderSound.play(distanceMeters);
+    if (this.optimizer.registerTransient(5, this.lastListenerPos, 2400, 1000) !== -1) this.thunderSound.play(distanceMeters);
   }
 
   /** جهش صدای زوزه باد در وزش‌های ناگهانی طوفان */
@@ -336,7 +327,7 @@ export class AudioManager {
   /** پخش صدای قرچ‌قرچ قدم در برف */
   public playSnowFootstep(speed: number): void {
     if (!this.snowSound || !this.contextManager.isUnlocked() || this.muted) return;
-    this.snowSound.playSnowFootstep(speed);
+    if (this.optimizer.registerTransient(2, this.lastListenerPos, 260) !== -1) this.snowSound.playSnowFootstep(speed);
   }
 
   /** نوای کوتاه تغییر شب برای همراهی با کارت عنوان شب جدید */

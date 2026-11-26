@@ -7,6 +7,13 @@ export interface SkySphereGeometry {
   readonly indexCount: number;
 }
 
+export interface PostProcessOptions {
+  readonly enabled: boolean;
+  readonly bloom: boolean;
+  readonly vignette: boolean;
+  readonly filmGrain: boolean;
+}
+
 /**
  * کلاس پایه انتزاعی رندرر با پشتیبانی از WebGPU به عنوان اولویت اول و WebGL2 به عنوان پشتیبان
  */
@@ -15,6 +22,23 @@ export abstract class Renderer {
   protected width = 1;
   protected height = 1;
   protected initialized = false;
+  protected shadowQuality = 3;
+  protected postOptions: PostProcessOptions = { enabled: true, bloom: true, vignette: true, filmGrain: true };
+
+  /** تنظیم کیفیت سایه‌ها (۰ = غیرفعال، ۱ تا ۴ = کم تا فوق‌العاده) */
+  public setShadowQuality(level: number): void {
+    this.shadowQuality = Math.max(0, Math.min(4, Math.round(level)));
+  }
+
+  /** تنظیم زنده گزینه‌های پس‌پردازش، بلوم، حاشیه تیره و دانه فیلم */
+  public setPostProcessOptions(opts: Partial<PostProcessOptions>): void {
+    this.postOptions = { ...this.postOptions, ...opts };
+  }
+
+  /** فعال یا غیرفعال کردن سیستم حذف اشیاء خارج از دید (Culling) در رندرر */
+  public setCullingEnabled(_enabled: boolean): void {
+    // در رندررهای پشتیبان با CullingSystem بازنویسی می‌شود
+  }
 
   /** مقداردهی اولیه رندرر روی بوم هدف */
   public abstract init(canvas: HTMLCanvasElement): Promise<boolean>;

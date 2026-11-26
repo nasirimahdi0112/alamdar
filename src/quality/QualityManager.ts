@@ -54,7 +54,9 @@ export class QualityManager {
     if (!hasSaved) {
       this.setPreset(detected, false);
     } else {
-      this.currentPresetName = detected;
+      this.currentPresetName = this.presetRegistry.isValidPreset(this.settings.presetName)
+        ? this.settings.presetName
+        : detected;
       this.resolutionScaler.setScale(this.settings.resolution);
       this.frameLimiter.setTargetFPS(this.settings.frameLimit);
       this.emitApply();

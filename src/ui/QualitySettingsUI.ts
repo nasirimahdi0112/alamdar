@@ -178,7 +178,8 @@ export class QualitySettingsUI {
       this.addSettingToggle('درخشش نورها (Bloom)', 'bloom');
       this.addSettingToggle('عمق میدان (Depth of Field)', 'depthOfField');
       this.addSettingToggle('تاری حرکت (Motion Blur)', 'motionBlur');
-      this.addSettingToggle('بافت فیلم و حاشیه تیره (Grain/Vignette)', 'vignette');
+      this.addSettingToggle('حاشیه تیره سینمایی (Vignette)', 'vignette');
+      this.addSettingToggle('دانه فیلم سینمایی (Film Grain)', 'filmGrain');
     }
   }
 

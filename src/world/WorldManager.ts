@@ -1,7 +1,9 @@
+import { DIALOGUE_WORLD_POINTS } from '@/config/cityLandmarks';
 import type { MeshData } from '@/config/types';
 import { StreamingSystem } from '@/loading/StreamingSystem';
 import { Noise } from '@/math/Noise';
 import { Vec3 } from '@/math/Vec3';
+import { GeometryOptimizer } from '@/optimization/GeometryOptimizer';
 import { LODManager as OptimizationLODManager } from '@/optimization/LODManager';
 import type { Camera } from '@/renderer/Camera';
 import { LightingSystem } from '@/renderer/LightingSystem';
@@ -36,6 +38,7 @@ export class WorldManager {
   public readonly lodManager: LODManager;
   public readonly optimizationLOD = new OptimizationLODManager();
   public readonly streamingSystem = new StreamingSystem();
+  public readonly geometryOptimizer = new GeometryOptimizer();
   public readonly particleSystem: ParticleSystem;
 
   /** زمان روز/شب (فعلاً ثابت روی ۰.۸ برای فضای شبانه با زیرساخت آماده تغییر) */
@@ -244,9 +247,9 @@ export class WorldManager {
     return this.cityData ? this.cityGenerator.getNearestStreet(position) : null;
   }
 
-  public getBuildingCount(): number {
-    return this.cityData?.buildings.length ?? 0;
-  }
+  public getBuildingCount(): number { return this.cityData?.buildings.length ?? 0; }
+  public setLODBias(bias: number): void { this.lodManager.setLODBias(bias); this.optimizationLOD.setLODBias(bias); this.lodDirty = true; }
+  public setCullingEnabled(enabled: boolean): void { this.lodManager.setCullingEnabled(enabled); this.lodDirty = true; }
 
   /** بازسازی دسته‌های مش ساختمان‌ها بر اساس سطح LOD فعلی هر ساختمان */
   private rebuildBuildingBatches(): void {
@@ -276,10 +279,10 @@ export class WorldManager {
       }
     }
 
-    this.brickBuildingsMesh = BuildingMesh.mergeMeshes(brickList);
-    this.plasterBuildingsMesh = BuildingMesh.mergeMeshes(plasterList);
-    this.concreteBuildingsMesh = BuildingMesh.mergeMeshes(concreteList);
-    this.buildingWindowsMesh = BuildingMesh.mergeMeshes(windowList);
+    this.brickBuildingsMesh = this.geometryOptimizer.stripDegenerateTriangles(BuildingMesh.mergeMeshes(brickList));
+    this.plasterBuildingsMesh = this.geometryOptimizer.stripDegenerateTriangles(BuildingMesh.mergeMeshes(plasterList));
+    this.concreteBuildingsMesh = this.geometryOptimizer.stripDegenerateTriangles(BuildingMesh.mergeMeshes(concreteList));
+    this.buildingWindowsMesh = this.geometryOptimizer.stripDegenerateTriangles(BuildingMesh.mergeMeshes(windowList));
   }
 
   /** به‌روزرسانی روشن/خاموش شدن تدریجی پنجره‌های ساختمان‌های نزدیک دوربین */
@@ -429,16 +432,15 @@ export class WorldManager {
     }));
   }
 
-  /** نقاط کلیدی تعامل دیالوگ در میدان و خیابان‌های اصلی شهر */
+  /** نقاط کلیدی تعامل دیالوگ در میدان و خیابان‌های اصلی شهر (همگام با مکان‌های واقعی و شخصیت‌های سه‌بعدی) */
   public getDialogueInteractionPoints(): Array<{ id: string; treeId: string; position: Vec3; region: string; label: string }> {
-    return [
-      { id: 'pt_plaza_flag', treeId: 'ep02_first_flag', position: new Vec3(2, 0, 2), region: 'central_plaza', label: 'میدان مرکزی — پرچم و حاج‌رضا' },
-      { id: 'pt_tea_stand', treeId: 'side_tea_stand', position: new Vec3(-14, 0, 10), region: 'central_plaza', label: 'چایخانه صلواتی نیمه‌شب' },
-      { id: 'pt_north_school', treeId: 'story_fatemeh_main', position: new Vec3(6, 0, -42), region: 'north_avenue', label: 'کلاس شبانه فاطمه' },
-      { id: 'pt_east_rescue', treeId: 'ep03_awake_streets', position: new Vec3(46, 0, 4), region: 'east_boulevard', label: 'بلوار شرقی — ایستگاه امداد مهدی' },
-      { id: 'pt_west_skate', treeId: 'story_yousef_main', position: new Vec3(-46, 0, -6), region: 'west_boulevard', label: 'بلوار غربی — مسیر اسکیت یوسف' },
-      { id: 'pt_south_bench', treeId: 'story_drnouri_main', position: new Vec3(-8, 0, 44), region: 'south_avenue', label: 'نیمکت آرام دکتر نوری' },
-    ];
+    return DIALOGUE_WORLD_POINTS.map((p) => ({
+      id: p.id,
+      treeId: p.treeId,
+      position: new Vec3(p.position[0], p.position[1], p.position[2]),
+      region: p.region,
+      label: p.label,
+    }));
   }
 
   /** فعال یا غیرفعال کردن مناطق قابل دسترسی شهر بر اساس اپیزود فعلی */
@@ -483,7 +485,7 @@ export class WorldManager {
 
   /** آزادسازی کامل منابع جهان شهری */
   public dispose(): void {
-    this.optimizationLOD.dispose(); this.streamingSystem.dispose();
+    this.optimizationLOD.dispose(); this.streamingSystem.dispose(); this.geometryOptimizer.dispose();
     this.lightingSystem.clear();
     this.postProcessing.dispose();
     this.cityData = null;

@@ -1,3 +1,4 @@
+import { FLAG_POLE_POS, PLAZA_GATHER_SOUTH, getLandmarkPos } from '@/config/cityLandmarks';
 import { EPISODE_MISSIONS } from '@/mission/content/EpisodeMissions';
 import type { ChainConfig, MissionConfig } from '@/mission/types';
 
@@ -9,14 +10,14 @@ export const CORE_CHAIN_MISSIONS: readonly MissionConfig[] = [
   {
     id: 'chain_flag_1',
     title: 'پرچم را پیدا کن',
-    description: 'نخستین پرچم محله را در میدان مرکزی کشف کن.',
+    description: 'نخستین پرچم محله را بر میله ۵ متری میدان مرکزی کشف کن.',
     type: 'MAIN',
     episode: 1,
     act: 1,
-    location: [0, 0, -4],
+    location: FLAG_POLE_POS,
     unlocks: ['chain_flag_2'],
     tags: ['زنجیره_پرچم'],
-    objectives: [{ id: 'cf1_o1', type: 'EXPLORE', description: 'به محل پرچم میدان برس', targetValue: 1, location: [0, 0, -4], radius: 8 }],
+    objectives: [{ id: 'cf1_o1', type: 'EXPLORE', description: 'به محل میله پرچم در مرکز میدان برس', targetValue: 1, location: FLAG_POLE_POS, radius: 8 }],
     rewards: [{ id: 'rw_cf1', type: 'xp', amount: 80, description: '۸۰ امتیاز تجربه', rarity: 'common' }],
   },
   {
@@ -28,9 +29,9 @@ export const CORE_CHAIN_MISSIONS: readonly MissionConfig[] = [
     act: 2,
     prerequisites: ['chain_flag_1'],
     unlocks: ['chain_flag_3'],
-    location: [0, 0, 8],
+    location: PLAZA_GATHER_SOUTH,
     tags: ['زنجیره_پرچم'],
-    objectives: [{ id: 'cf2_o1', type: 'CARRY_FLAG', description: 'پرچم را به نقطه تجمع ببر', targetValue: 1, location: [0, 0, 8], radius: 8 }],
+    objectives: [{ id: 'cf2_o1', type: 'CARRY_FLAG', description: 'پرچم را به نقطه تجمع جنوبی میدان ببر', targetValue: 1, location: PLAZA_GATHER_SOUTH, radius: 7 }],
     rewards: [{ id: 'rw_cf2', type: 'xp', amount: 120, description: '۱۲۰ امتیاز تجربه', rarity: 'rare' }],
   },
   {
@@ -42,7 +43,7 @@ export const CORE_CHAIN_MISSIONS: readonly MissionConfig[] = [
     act: 2,
     prerequisites: ['chain_flag_2'],
     unlocks: ['chain_flag_4'],
-    location: [0, 0, 0],
+    location: FLAG_POLE_POS,
     tags: ['زنجیره_پرچم'],
     objectives: [{ id: 'cf3_o1', type: 'CARRY_FLAG', description: 'پرچم را ۶۰ ثانیه برافراشته نگه دار', targetValue: 60, unitLabel: 'ثانیه' }],
     rewards: [
@@ -53,14 +54,14 @@ export const CORE_CHAIN_MISSIONS: readonly MissionConfig[] = [
   {
     id: 'chain_flag_4',
     title: 'پرچم را به نسل بعد بسپار',
-    description: 'علم افتخار ۲۰۰ شب را به دستان جوان نسل آینده بسپار.',
+    description: 'علم افتخار ۲۰۰ شب را به دستان جوان نسل آینده در گذرگاه میدان بسپار.',
     type: 'MAIN',
     episode: 10,
     act: 1,
     prerequisites: ['chain_flag_3'],
-    location: [12, 0, 14],
+    location: getLandmarkPos('loc_29'),
     tags: ['زنجیره_پرچم'],
-    objectives: [{ id: 'cf4_o1', type: 'DELIVER', description: 'پرچم را به نوجوانان میدان تحویل بده', targetValue: 1, location: [12, 0, 14], radius: 8 }],
+    objectives: [{ id: 'cf4_o1', type: 'DELIVER', description: 'پرچم را به نوجوانان گذرگاه نسل فردا تحویل بده', targetValue: 1, location: getLandmarkPos('loc_29'), radius: 8 }],
     rewards: [
       { id: 'rw_cf4', type: 'xp', amount: 350, description: '۳۵۰ امتیاز تجربه', rarity: 'epic' },
       { id: 'rw_cf4_c', type: 'cosmetic', amount: 1, itemId: 'legacy_flag_emblem', description: 'نشان طلایی میراث پرچم', rarity: 'legendary' },

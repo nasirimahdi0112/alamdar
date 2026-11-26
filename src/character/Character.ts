@@ -61,6 +61,9 @@ export class Character implements Interactable {
   public dialogueIndex = 0;
   public interactionTimer = 0;
   public relationshipLevel = 25;
+  public isAnchoredStoryNpc = false;
+  public anchorLabel: string | null = null;
+  public anchorDialogueTree: string | null = null;
   public weatherSpeedMultiplier = 1.0;
   public weatherSlipFactor = 0.0;
   public weatherFatigueRate = 1.0;
@@ -115,7 +118,7 @@ export class Character implements Interactable {
   }
 
   public get promptText(): string {
-    return `[E] گفتگو با ${this.displayName}`;
+    return this.anchorLabel ? `[E] ${this.anchorLabel}` : `[E] گفتگو با ${this.displayName}`;
   }
 
   public setAudioEventCallback(cb: (eventName: string, pos: Vec3, speed: number) => void): void {
@@ -272,8 +275,23 @@ export class Character implements Interactable {
     return target.onInteract(this.displayName);
   }
 
-  /** دریافت شناسه درخت دیالوگ اختصاصی این شخصیت یا شهروند */
-  public getDialogueTree(): string {
+  /** دریافت شناسه درخت دیالوگ اختصاصی این شخصیت بر اساس اپیزود فعلی یا نقش شهری */
+  public getDialogueTree(episodeNumber = 1): string {
+    if (this.isAnchoredStoryNpc) {
+      if (this.anchorDialogueTree === 'npc_street_citizen') {
+        return 'npc_street_citizen';
+      }
+      if (this.dialogueIndex === 0) {
+        if (this.type === 'hajreza' && episodeNumber === 2) return 'ep02_first_flag';
+        if (this.type === 'mehdi' && episodeNumber === 3) return 'ep03_awake_streets';
+        if (this.type === 'fatemeh' && episodeNumber === 4) return 'ep04_rain_flag';
+        if (this.type === 'yousef' && episodeNumber === 5) return 'ep05_400_cities';
+        if (this.type === 'drnouri' && episodeNumber === 6) return 'ep06_fall_rise';
+      }
+      if (this.anchorDialogueTree) {
+        return this.anchorDialogueTree;
+      }
+    }
     const treeByType: Readonly<Record<CharacterType, string>> = {
       sara: 'story_sara_main',
       hajreza: 'story_hajreza_main',
@@ -282,14 +300,15 @@ export class Character implements Interactable {
       yousef: 'story_yousef_main',
       drnouri: 'story_drnouri_main',
     };
-    return this.isNpc && this.dialogueIndex % 2 === 1 ? 'npc_street_citizen' : treeByType[this.type];
+    return this.isNpc && !this.isAnchoredStoryNpc ? 'npc_street_citizen' : treeByType[this.type];
   }
 
   /** آغاز گفتگوی شاخه‌ای این شخصیت از طریق مدیر دیالوگ */
   public async startDialogue(manager: import('@/dialogue/DialogueManager').DialogueManager): Promise<void> {
     this.interactionTimer = 2.5;
     this.playAnimation('emotion_emphasis', 0.15, 1.0);
-    await manager.startDialogue(this.getDialogueTree(), this);
+    const ep = manager.narrativeManager.getCurrentEpisode();
+    await manager.startDialogue(this.getDialogueTree(ep), this);
     this.dialogueIndex += 1;
   }
 

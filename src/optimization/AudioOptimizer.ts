@@ -88,6 +88,26 @@ export class AudioOptimizer {
     return id;
   }
 
+  private readonly timers: Set<number> = new Set();
+
+  /** ثبت یک لایه صوتی پیوسته (مانند باد، پرچم، موسیقی، محیط شب یا جمعیت) */
+  public registerBed(priority: number, position: Vec3, maxDistance = 10000): number {
+    return this.playSound(null, priority, position, maxDistance);
+  }
+
+  /** ثبت یک افکت صوتی کوتاه با آزادسازی خودکار کانال پس از پایان پخش */
+  public registerTransient(priority: number, position: Vec3, durationMs = 450, maxDistance = 120): number {
+    const id = this.playSound(null, priority, position, maxDistance);
+    if (id !== -1 && typeof window !== 'undefined') {
+      const t = window.setTimeout(() => {
+        this.timers.delete(t);
+        this.stopSound(id);
+      }, Math.max(80, durationMs));
+      this.timers.add(t);
+    }
+    return id;
+  }
+
   public stopSound(channelId: number): void {
     const ch = this.channels.get(channelId);
     if (!ch) return;
@@ -108,6 +128,8 @@ export class AudioOptimizer {
   }
 
   public dispose(): void {
+    this.timers.forEach((t) => window.clearTimeout(t));
+    this.timers.clear();
     this.channels.forEach((ch) => ch.stopFn?.());
     this.channels.clear();
   }

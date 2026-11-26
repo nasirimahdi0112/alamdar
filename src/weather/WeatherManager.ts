@@ -219,12 +219,19 @@ export class WeatherManager {
     this.saveState();
   }
 
-  /** چرخش به وضعیت آب‌وهوایی بعدی (کلید F5) */
+  /** چرخش به وضعیت آب‌وهوایی بعدی */
   public cycleWeather(): WeatherType {
     const idx = CYCLE_ORDER.indexOf(this.currentState.type);
     const next = CYCLE_ORDER[(idx + 1) % CYCLE_ORDER.length];
     this.setWeather(next, false);
     return next;
+  }
+
+  /** اعمال سقف ذرات گرافیکی بر تعداد قطرات باران و دانه‌های برف فعال */
+  public setParticleBudget(maxParticles: number): void {
+    const ratio = MathUtils.clamp(maxParticles / 50000, 0.08, 1.0);
+    this.rainSystem.drops.setRenderCap(Math.round(14000 * ratio));
+    this.snowSystem.flakes.setRenderCap(Math.round(10000 * ratio));
   }
 
   public setFlagWetness(wetness: number): void {

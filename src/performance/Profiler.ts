@@ -50,7 +50,9 @@ export class Profiler {
   private enabled: boolean = PERFORMANCE_CONFIG.PROFILING.ENABLED;
 
   private frameStartTime = 0;
+  private lastFrameEndTime = 0;
   private lastFrameTime = 16.67;
+  private lastWorkTime = 2.0;
   private smoothedFPS = 60;
   private readonly activeStack: ProfileSection[] = [];
 
@@ -73,15 +75,22 @@ export class Profiler {
 
   public endFrame(): void {
     const now = performance.now();
-    const dtMs = Math.max(0.1, now - this.frameStartTime);
-    this.lastFrameTime = dtMs;
-    const instantFps = Math.min(240, 1000 / dtMs);
+    this.lastWorkTime = Math.max(0.1, now - this.frameStartTime);
+    const intervalMs = this.lastFrameEndTime > 0 ? Math.min(250, Math.max(4, now - this.lastFrameEndTime)) : 16.67;
+    this.lastFrameEndTime = now;
+
+    this.lastFrameTime = intervalMs;
+    const instantFps = Math.min(240, 1000 / intervalMs);
     this.smoothedFPS = this.smoothedFPS * 0.9 + instantFps * 0.1;
 
-    this.frameHistory.push(dtMs);
+    this.frameHistory.push(intervalMs);
     if (this.frameHistory.length > this.maxHistorySize) {
       this.frameHistory.shift();
     }
+  }
+
+  public getWorkTime(): number {
+    return this.lastWorkTime;
   }
 
   /** شروع اندازه‌گیری یک بخش مشخص (در حالت غیردیباگ تقریباً صفر هزینه دارد) */

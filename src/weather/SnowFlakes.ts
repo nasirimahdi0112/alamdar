@@ -20,10 +20,15 @@ export class SnowFlakes {
   public readonly maxCount: number;
 
   private activeLimit = 0;
+  private renderCap = MAX_SNOW_GPU_INSTANCES;
   private centerX = 0;
   private centerZ = 0;
   private elapsed = 0;
   private readonly gpuPacked: Float32Array;
+
+  public setRenderCap(cap: number): void {
+    this.renderCap = Math.max(200, Math.min(MAX_SNOW_GPU_INSTANCES, Math.round(cap)));
+  }
 
   public constructor(maxFlakes: number = WEATHER_CONFIG.SNOW.MAX_FLAKES) {
     this.maxCount = Math.max(1000, Math.min(maxFlakes, WEATHER_CONFIG.SNOW.MAX_FLAKES));
@@ -86,7 +91,7 @@ export class SnowFlakes {
     if (this.activeLimit <= 0) return;
     this.elapsed += dt;
 
-    const simCount = Math.min(this.activeLimit, MAX_SNOW_GPU_INSTANCES);
+    const simCount = Math.min(this.activeLimit, this.renderCap);
     const swayAmp = WEATHER_CONFIG.SNOW.SWAY_AMPLITUDE;
     const swayFreq = WEATHER_CONFIG.SNOW.SWAY_FREQUENCY;
     const maxDistSq = (FLAKE_RADIUS + 4) * (FLAKE_RADIUS + 4);
@@ -133,12 +138,12 @@ export class SnowFlakes {
     const fny = fy / fLen;
     const fnz = fz / fLen;
 
-    const simCount = Math.min(this.activeLimit, MAX_SNOW_GPU_INSTANCES);
+    const simCount = Math.min(this.activeLimit, this.renderCap);
     const maxDistSq = 50 * 50;
     const swayAmp = WEATHER_CONFIG.SNOW.SWAY_AMPLITUDE;
     let outCount = 0;
 
-    for (let i = 0; i < simCount && outCount < MAX_SNOW_GPU_INSTANCES; i++) {
+    for (let i = 0; i < simCount && outCount < this.renderCap; i++) {
       const o = i * 3;
       const px = this.positions[o];
       const py = this.positions[o + 1];

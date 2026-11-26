@@ -468,6 +468,9 @@ export class WebGL2Fallback extends Renderer {
     gl.uniform1f(gl.getUniformLocation(this.postProg, 'uTime'), scene.time);
     gl.uniform1f(gl.getUniformLocation(this.postProg, 'uFlash'), flash);
     gl.uniform1f(gl.getUniformLocation(this.postProg, 'uFogHalo'), wb && wb.fog.active ? wb.fog.density : 0);
+    gl.uniform1f(gl.getUniformLocation(this.postProg, 'uBloomStr'), this.postOptions.enabled && this.postOptions.bloom ? 0.52 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.postProg, 'uVigStr'), this.postOptions.enabled && this.postOptions.vignette ? 0.55 : 0);
+    gl.uniform1f(gl.getUniformLocation(this.postProg, 'uGrainStr'), this.postOptions.enabled && this.postOptions.filmGrain ? 0.016 : 0);
     gl.bindVertexArray(this.postVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.DEPTH_TEST); gl.bindVertexArray(null);
   }

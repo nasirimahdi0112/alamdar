@@ -132,13 +132,19 @@ export class NarrativeManager {
     this.save();
   }
 
-  /** اتصال تکمیل مأموریت‌های اصلی به پیشرفت اپیزودها و ثبت خاطره داستانی */
+  /** اتصال تکمیل مأموریت‌های اصلی به پیشرفت اپیزودها، تغییر خودکار محیط مرحله و ثبت خاطره داستانی */
   public onMissionCompleted(missionId: string, episode: number): void {
     this.storyState.completeQuest(missionId);
+    if (missionId === 'hidden_201_nights') {
+      this.storyState.setFlag('راز_شب_دویست_و_یکم', true);
+      this.storyState.addEndingPoints('ending_secret', 100);
+      this.engine.syncSystems(this.worldBridge);
+    }
     if (missionId === `ep${episode}_main_3`) {
       this.completeEpisode(episode);
       if (episode < DIALOGUE_CONFIG.NARRATIVE.TOTAL_EPISODES && this.storyState.currentEpisode <= episode) {
-        this.storyState.currentEpisode = episode + 1;
+        void this.startEpisode(episode + 1);
+        return;
       }
     }
     this.save();
