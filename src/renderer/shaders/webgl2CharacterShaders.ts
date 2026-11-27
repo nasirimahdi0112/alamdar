@@ -13,7 +13,7 @@ layout(location=4) in vec4 aBoneWt;
 layout(location=5) in float aMatTag;
 
 uniform mat4 uProj, uView, uModel;
-uniform mat4 uBones[64];
+uniform mat4 uBones[52];
 
 out vec3 vWPos, vWNorm;
 out vec2 vUv;
@@ -24,10 +24,10 @@ void main(){
   float s = w.x + w.y + w.z + w.w;
   w = s > 0.0001 ? (w / s) : vec4(1.0, 0.0, 0.0, 0.0);
 
-  int i0 = clamp(int(floor(aBoneIdx.x + 0.5)), 0, 63);
-  int i1 = clamp(int(floor(aBoneIdx.y + 0.5)), 0, 63);
-  int i2 = clamp(int(floor(aBoneIdx.z + 0.5)), 0, 63);
-  int i3 = clamp(int(floor(aBoneIdx.w + 0.5)), 0, 63);
+  int i0 = clamp(int(floor(aBoneIdx.x + 0.5)), 0, 51);
+  int i1 = clamp(int(floor(aBoneIdx.y + 0.5)), 0, 51);
+  int i2 = clamp(int(floor(aBoneIdx.z + 0.5)), 0, 51);
+  int i3 = clamp(int(floor(aBoneIdx.w + 0.5)), 0, 51);
 
   mat4 sm = uBones[i0] * w.x;
   if(w.y > 0.0001) sm += uBones[i1] * w.y;

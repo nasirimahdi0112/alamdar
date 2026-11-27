@@ -67,7 +67,12 @@ export class AudioContextManager {
         this.context = new AudioCtxCtor({ sampleRate: SAMPLE_RATE });
       } catch {
         // در صورت عدم پذیرش sampleRate دلخواه توسط سیستم‌عامل، با نرخ پیش‌فرض ساخته می‌شود
-        this.context = new AudioCtxCtor();
+        try {
+          this.context = new AudioCtxCtor();
+        } catch {
+          this.supported = false;
+          return null;
+        }
       }
       this.context.addEventListener('statechange', this.boundStateChange);
     }

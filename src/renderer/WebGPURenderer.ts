@@ -117,7 +117,9 @@ export class WebGPURenderer extends Renderer {
   public async init(canvas: HTMLCanvasElement): Promise<boolean> {
     if (!Renderer.isWebGPUSupported() || !navigator.gpu) return false;
     try {
-      const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      const adapter =
+        (await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })) ??
+        (await navigator.gpu.requestAdapter());
       if (!adapter) return false;
       const device = await adapter.requestDevice({ label: 'alamdar-webgpu-device' });
       const rawContext = canvas.getContext('webgpu');
@@ -186,7 +188,8 @@ export class WebGPURenderer extends Renderer {
       this.drawCallOptimizer.init(); this.cullingSystem.init();
       this.resize(canvas.width || window.innerWidth, canvas.height || window.innerHeight);
       this.initialized = true; return true;
-    } catch {
+    } catch (err) {
+      console.warn('[WebGPURenderer] Falling back to WebGL2:', err);
       this.dispose();
       return false;
     }

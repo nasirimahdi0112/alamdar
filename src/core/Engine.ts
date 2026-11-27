@@ -23,7 +23,7 @@ import { WeatherManager } from '@/weather/WeatherManager';
 import { WorldManager } from '@/world/WorldManager';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
-import { createNightWorldBridge, handleEpisodeCompleteCutscene, resetSavedGameProgress, updateEngineMissionFrame } from './NightBridge';
+import { createNightWorldBridge, handleEpisodeCompleteCutscene, replaceCanvasElement, resetSavedGameProgress, updateEngineMissionFrame } from './NightBridge';
 import { disposePerformanceSuite, initPerformanceSuite, updatePerformanceFrame, type PerformanceSuite } from './PerformanceBridge';
 import { SceneManager } from './SceneManager';
 import { applySettingsToSubsystems } from './SettingsApplier';
@@ -141,33 +141,35 @@ export class Engine {
     this.ui.loadingScreen.setProgress(12, 'بررسی قابلیت‌های گرافیکی مرورگر...');
 
     this.syncCanvasSize();
-    this.input = new InputManager(canvas);
-
     let activeRenderer: Renderer | null = null;
+    let webgpuAttempted = false;
 
     if (Renderer.isWebGPUSupported()) {
+      webgpuAttempted = true;
       this.ui.loadingScreen.setProgress(26, 'راه‌اندازی موتور گرافیکی WebGPU...');
       const gpuRenderer = new WebGPURenderer();
-      if (await gpuRenderer.init(canvas)) {
+      if (await gpuRenderer.init(this.canvas)) {
         activeRenderer = gpuRenderer;
       }
     }
 
     if (!activeRenderer) {
+      if (webgpuAttempted && this.canvas) this.canvas = replaceCanvasElement(this.canvas);
       this.ui.loadingScreen.setProgress(36, 'راه‌اندازی موتور گرافیکی پشتیبان WebGL2...');
       const glRenderer = new WebGL2Fallback();
-      if (await glRenderer.init(canvas)) {
+      if (this.canvas && (await glRenderer.init(this.canvas))) {
         activeRenderer = glRenderer;
       }
     }
 
-    if (!activeRenderer) {
+    if (!activeRenderer || !this.canvas) {
       const errorMessage =
         'مرورگر یا کارت گرافیک شما از WebGPU و WebGL2 پشتیبانی نمی‌کند. لطفاً از نسخه به‌روز Chrome، Edge یا Firefox با شتاب سخت‌افزاری فعال استفاده کنید.';
       this.eventBus.emit('renderer:error', { message: errorMessage });
       throw new Error(errorMessage);
     }
 
+    this.input = new InputManager(this.canvas);
     this.renderer = activeRenderer;
     this.ui.setBackend(activeRenderer.getBackendName());
     this.eventBus.emit('renderer:ready', { backend: activeRenderer.getBackendName() });

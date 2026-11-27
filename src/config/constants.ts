@@ -17,7 +17,7 @@ export const POLE_RADIUS = 0.03;
 export const GROUND_SIZE = 200.0;
 
 /** نشانی فایل تصویر باکیفیت پرچم ایران */
-export const FLAG_IMAGE_URL = '/assets/aistudio/Flag_of_Iran.svg_44890b1d.webp';
+export const FLAG_IMAGE_URL = './assets/aistudio/Flag_of_Iran.svg_44890b1d.webp';
 
 /** رنگ‌های استاندارد پرچم ایران */
 export const IRAN_FLAG_COLORS = {

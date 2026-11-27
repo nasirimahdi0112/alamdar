@@ -90,17 +90,15 @@ export class WebGL2Fallback extends Renderer {
     this.boundRestored = () => { this.contextLost = false; this.sceneUploaded = false; this.worldUploaded = false; };
   }
 
-  public getBackendName(): GraphicsBackend {
-    return 'WebGL2';
-  }
+  public getBackendName(): GraphicsBackend { return 'WebGL2'; }
 
   public async init(canvas: HTMLCanvasElement): Promise<boolean> {
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+      ?? canvas.getContext('webgl2', { antialias: false, alpha: false }) ?? canvas.getContext('webgl2');
     if (!gl) return false;
     this.canvas = canvas; this.gl = gl;
     canvas.addEventListener('webglcontextlost', this.boundLost, false);
     canvas.addEventListener('webglcontextrestored', this.boundRestored, false);
-
     try {
       this.skyProg = this.createProgram(gl, GL2_SKY_VS, GL2_SKY_FS);
       this.surfProg = this.createProgram(gl, GL2_SURF_VS, GL2_SURF_FS);
@@ -113,13 +111,10 @@ export class WebGL2Fallback extends Renderer {
       this.buildSky(gl);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
       this.resize(canvas.width || window.innerWidth, canvas.height || window.innerHeight);
-      this.initialized = true;
-      return true;
-    } catch {
-      this.dispose();
-      return false;
+      this.initialized = true; return true;
+    } catch (err) {
+      console.warn('[WebGL2Fallback] Init failed:', err); this.dispose(); return false;
     }
   }
 
@@ -251,6 +246,9 @@ export class WebGL2Fallback extends Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.postFbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.postColorTex, 0);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.postDepthRb);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      gl.deleteFramebuffer(this.postFbo); this.postFbo = null;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -460,6 +458,7 @@ export class WebGL2Fallback extends Renderer {
     }
     if (wb && this.weatherPass) this.weatherPass.render(wb, camera, proj, view, scene.time);
 
+    if (!this.postFbo) { gl.bindVertexArray(null); return; }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.width, this.height);
     gl.disable(gl.DEPTH_TEST); gl.useProgram(this.postProg);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.postColorTex);

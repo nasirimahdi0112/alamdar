@@ -126,3 +126,18 @@ export function resetSavedGameProgress(beforeUnloadHandler?: () => void): void {
   }
   window.location.reload();
 }
+
+/**
+ * جایگزینی عنصر بوم گرافیکی با نمونه تازه پس از عدم موفقیت WebGPU تا قفل کانتکست مرورگر مانع راه‌اندازی WebGL2 نشود
+ */
+export function replaceCanvasElement(oldCanvas: HTMLCanvasElement): HTMLCanvasElement {
+  const fresh = document.createElement('canvas');
+  fresh.id = oldCanvas.id;
+  fresh.className = oldCanvas.className;
+  fresh.width = oldCanvas.width;
+  fresh.height = oldCanvas.height;
+  const label = oldCanvas.getAttribute('aria-label');
+  if (label) fresh.setAttribute('aria-label', label);
+  oldCanvas.replaceWith(fresh);
+  return fresh;
+}

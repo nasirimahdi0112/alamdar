@@ -344,13 +344,25 @@ export class WebGL2CrowdPass {
 
   private createProgram(vsSrc: string, fsSrc: string): WebGLProgram | null {
     const gl = this.gl;
-    const vs = gl.createShader(gl.VERTEX_SHADER)!;
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    if (!vs || !fs) return null;
     gl.shaderSource(vs, vsSrc); gl.compileShader(vs);
-    const fs = gl.createShader(gl.FRAGMENT_SHADER)!;
     gl.shaderSource(fs, fsSrc); gl.compileShader(fs);
-    const prog = gl.createProgram()!;
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS) || !gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(vs) || gl.getShaderInfoLog(fs) || 'WebGL2 crowd shader compile failed';
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      throw new Error(log);
+    }
+    const prog = gl.createProgram();
+    if (!prog) { gl.deleteShader(vs); gl.deleteShader(fs); return null; }
     gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
     gl.deleteShader(vs); gl.deleteShader(fs);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog) || 'WebGL2 crowd shader link failed';
+      gl.deleteProgram(prog);
+      throw new Error(log);
+    }
     return prog;
   }
 

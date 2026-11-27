@@ -177,7 +177,7 @@ export class WebGL2CharacterPass {
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, entry.tex);
         gl.uniformMatrix4fv(uModel, false, unit.modelMatrix);
-        gl.uniformMatrix4fv(uBones, false, unit.boneMatrices);
+        gl.uniformMatrix4fv(uBones, false, unit.boneMatrices.subarray(0, 52 * 16));
         gl.bindVertexArray(entry.vao);
         gl.drawElements(gl.TRIANGLES, entry.indexCount, gl.UNSIGNED_INT, 0);
       }
