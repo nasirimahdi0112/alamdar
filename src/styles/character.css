@@ -10,7 +10,6 @@
   padding: 26px 32px 28px;
   pointer-events: auto;
   background: radial-gradient(circle at 46% 48%, rgba(10, 14, 28, 0.14) 0%, rgba(7, 10, 20, 0.78) 65%, rgba(5, 7, 15, 0.92) 100%);
-  backdrop-filter: blur(2px);
   transition: opacity 0.4s ease;
 }
 
@@ -386,4 +385,37 @@
   font-size: 0.92rem;
   line-height: 1.75;
   color: #f8fafc;
+}
+
+/* Keep the selection controls reachable on short and narrow screens. */
+.char-select-overlay {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.char-info-card {
+  align-self: center;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.char-select-footer { min-width: 0; gap: 8px; }
+.char-carousel-row { width: min(100%, 940px); }
+.char-carousel-strip {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+  padding: 6px 2px;
+}
+.char-carousel-item { flex: 0 0 auto; }
+.char-nav-btn { flex: 0 0 38px; }
+@media (max-height: 650px) {
+  .char-select-overlay { padding: 12px 20px; gap: 6px; }
+  .char-select-title { font-size: 1.25rem; margin-bottom: 2px; }
+  .char-select-sub { font-size: 0.75rem; }
+  .char-info-card { padding: 10px 14px; gap: 6px; }
+  .char-carousel-item { padding: 5px 9px; min-width: 90px; }
+  .char-confirm-btn { padding: 8px 24px; }
 }

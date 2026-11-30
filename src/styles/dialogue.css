@@ -204,3 +204,20 @@
   cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
 }
 .hud-narrative-btn:hover { border-color: #facc15; background: rgba(34, 45, 76, 0.9); }
+
+/* Navigation stays compact until requested instead of covering the scene. */
+.hud-navigation { position: relative; pointer-events: auto; }
+.hud-navigation summary {
+  cursor: pointer; list-style: none; padding: 5px 10px;
+  border: 1px solid rgba(212,175,55,.45); border-radius: 8px;
+  background: rgba(12,18,34,.9); color: #f8fafc; font-size: .8rem;
+}
+.hud-navigation summary::-webkit-details-marker { display: none; }
+.hud-navigation[open] { z-index: 40; }
+.hud-navigation .hud-narrative-bar {
+  position: absolute; top: 100%; right: 0; width: 240px; max-height: min(55vh, 400px);
+  margin-top: 5px; padding: 8px; overflow-y: auto; flex-direction: column; align-items: stretch;
+  background: rgba(10, 15, 28, .97); border: 1px solid rgba(212,175,55,.4); border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0,0,0,.5);
+}
+.hud-navigation .hud-narrative-btn { justify-content: flex-start; text-align: right; }

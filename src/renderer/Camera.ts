@@ -88,7 +88,8 @@ export class Camera {
   public setShowcaseView(charPos: Vec3): void {
     this.mode = 'third_person';
     this.shoulderOffset = 0.0;
-    this.desiredTarget.set(charPos.x - 0.35, charPos.y + 1.05, charPos.z);
+    // The profile card occupies the right side; frame the character to its left.
+    this.desiredTarget.set(charPos.x + 0.8, charPos.y + 1.05, charPos.z);
     this.target.copy(this.desiredTarget);
     this.targetRadius = 2.85;
     this.radius = 2.85;

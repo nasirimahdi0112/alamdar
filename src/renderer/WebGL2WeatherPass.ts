@@ -82,7 +82,7 @@ layout(location=0) in vec2 aCorner;
 layout(location=1) in vec4 aPosRad;
 layout(location=2) in vec4 aMeta;
 uniform mat4 uProj, uView;
-uniform int uFlatMode;
+uniform highp int uFlatMode;
 out vec2 vUv; out vec3 vWPos; out float vDepth; out vec4 vMeta;
 void main(){
   float r = aPosRad.w;
@@ -104,7 +104,7 @@ precision highp float;
 in vec2 vUv; in vec3 vWPos; in float vDepth; in vec4 vMeta;
 uniform vec3 uCamPos, uFogCol;
 uniform float uTime, uRainInt, uFlash, uFogDens;
-uniform int uFlatMode;
+uniform highp int uFlatMode;
 out vec4 outCol;
 float n2(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f);
   float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);
