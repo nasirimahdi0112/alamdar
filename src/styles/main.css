@@ -476,3 +476,7 @@ body {
   .hud-minimap-wrap { width: 96px; height: 96px; }
   .hud-minimap-canvas { width: 92px; height: 92px; }
 }
+@media (max-width: 780px) {
+  .hud-night-label { overflow-wrap: anywhere; }
+  .hud-top-right { max-width: min(250px, 38vw); }
+}

@@ -74,6 +74,7 @@ export class MissionSystem {
 
     // ۵. بقا (گذر زمان در شرایط مشخص)
     this.objectiveHandlers.set('SURVIVE', (obj, frame) => {
+      if (obj.location && Math.hypot(frame.playerPosition.x - obj.location.x, frame.playerPosition.z - obj.location.z) > obj.radius) return null;
       if (obj.targetEntity === 'rain' && frame.rainIntensity < 0.15) return null;
       if (obj.targetEntity === 'storm' && !frame.isStorming) return null;
       if (obj.targetEntity === 'chant' && !frame.isChanting) return null;
@@ -86,7 +87,7 @@ export class MissionSystem {
 
     // ۶. محافظت از پرچم یا شخصیت
     this.objectiveHandlers.set('PROTECT', (obj, frame) => {
-      if (obj.targetEntity === 'flag' && !frame.isCarryingFlag && frame.isStorming) return null;
+      if (obj.targetEntity === 'flag' && !frame.isCarryingFlag) return null;
       if (obj.location) {
         const dist = Math.hypot(
           frame.playerPosition.x - obj.location.x,
@@ -117,6 +118,7 @@ export class MissionSystem {
     // ۸. شعار دادن جمعی
     this.objectiveHandlers.set('CHANT', (obj, frame) => {
       if (!frame.isChanting) return null;
+      if (obj.location && Math.hypot(frame.playerPosition.x - obj.location.x, frame.playerPosition.z - obj.location.z) > Math.max(obj.radius, 18)) return null;
       if (obj.targetValue <= 1) return 1;
       return obj.currentValue + frame.dt;
     });

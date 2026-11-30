@@ -67,6 +67,10 @@ export class EpisodeTitleCard {
     });
   }
 
+  public isVisible(): boolean {
+    return this.overlay.classList.contains('mounted');
+  }
+
   public finishEarly(): void {
     if (!this.activeResolve) return;
     this.clearTimers();

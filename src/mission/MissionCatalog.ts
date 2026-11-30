@@ -102,6 +102,7 @@ export function findTriggeredHiddenMissions(system: MissionSystem, frame: Missio
   if (
     night201 &&
     night201.state.isLocked() &&
+    frame.currentEpisode >= 10 &&
     system.getMission('hidden_midnight')?.state.isCompleted() &&
     system.getMission('hidden_rain_voice')?.state.isCompleted() &&
     system.getMission('hidden_last_standing')?.state.isCompleted()

@@ -1,4 +1,5 @@
 import type { AudioManager } from '@/audio/AudioManager';
+import type { Character } from '@/character/Character';
 import { MissionAudio } from '@/audio/MissionAudio';
 import MISSION_CONFIG from '@/config/missionConfig';
 import type { Mission } from '@/mission/Mission';
@@ -417,16 +418,21 @@ export class MissionManager {
     return this.missionSystem.getMission(missionId)?.isComplete() ?? false;
   }
 
-  public onDialogueCompleted(treeId: string, speakerIds: readonly CharacterId[]): void {
+  public onDialogueCompleted(treeId: string, speakerIds: readonly CharacterId[], npc: Character | null = null): void {
     this.progressionManager.statTracker.incrementStat('dialoguesCompleted', 1);
     this.progressionManager.completionTracker.collectStory(treeId);
     for (const sp of speakerIds) this.progressionManager.completionTracker.meetNpc(sp);
+    // Story narration is not a conversation with an NPC. A character mentioned
+    // in a dialogue also must not satisfy an objective at a different location.
+    if (!npc) return;
+    const npcId = npc.isAnchoredStoryNpc && npc.anchorDialogueTree !== 'npc_street_citizen'
+      ? npc.type.toUpperCase() : null;
     for (const mission of [...this.activeMissions]) {
       for (const obj of mission.objectives) {
         if (obj.isComplete() || obj.type !== 'TALK_TO') continue;
+        if (obj.location && Math.hypot(npc.position.x - obj.location.x, npc.position.z - obj.location.z) > obj.radius) continue;
         const matchAny = !obj.targetEntity || obj.targetEntity === 'ANY_NPC';
-        const matchSpeaker = obj.targetEntity ? speakerIds.includes(obj.targetEntity as CharacterId) : false;
-        if (matchAny || matchSpeaker) this.trackObjective(mission.id, obj.id, obj.currentValue + 1);
+        if (matchAny || obj.targetEntity === npcId) this.trackObjective(mission.id, obj.id, obj.currentValue + 1);
       }
     }
   }

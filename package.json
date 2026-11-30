@@ -10,7 +10,7 @@
     "start": "node server.mjs",
     "clean": "node -e \"import('node:fs').then(f=>f.rmSync('dist',{recursive:true,force:true}))\"",
     "lint": "tsc --noEmit",
-    "test": "node tests/progression.mjs"
+    "test": "node tests/progression.mjs && node tests/gameplay.mjs"
   },
   "engines": {
     "node": ">=18.0.0"

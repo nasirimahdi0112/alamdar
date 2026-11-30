@@ -124,8 +124,9 @@ class MainNightScene implements Scene {
       },
       () => {
         if (!dialogueMgr.isDialogueActive()) {
-          const nextEp = (narrativeMgr.getCurrentEpisode() % 10) + 1;
-          void dialogueMgr.playEpisodeIntro(nextEp);
+          // This button describes the current episode; it must never skip the
+          // player past locked missions or wrap a finished story back to one.
+          void dialogueMgr.playEpisodeIntro(narrativeMgr.getCurrentEpisode());
         }
       }
     );
@@ -478,10 +479,18 @@ async function bootstrap(): Promise<void> {
     engine.ui.updateCameraMode(engine.camera.mode);
     selectMenu.dispose();
 
-    engine.enterPlaying();
     const nm = engine.getNarrativeManager();
-    if (nm.getCurrentEpisode() === 1 && !nm.storyState.isEpisodeCompleted(1) && nm.storyState.playTime < 5) {
-      void engine.getDialogueManager().playEpisodeIntro(1);
+    const starter = engine.getMissionManager().getMissionById('ep1_main_1');
+    const firstVisit = nm.getCurrentEpisode() === 1 && !nm.storyState.isEpisodeCompleted(1)
+      && !nm.storyState.getFlag('ep1_intro_seen') && Boolean(starter?.state.isAvailable());
+    // Start the opening sequence before starting its mission: both used to
+    // launch the same cutscene concurrently, with dialogue over the picture.
+    engine.enterPlaying(!firstVisit);
+    if (firstVisit) {
+      await engine.getDialogueManager().playEpisodeIntro(1);
+      nm.storyState.setFlag('ep1_intro_seen', true);
+      nm.save();
+      engine.getMissionManager().ensureInitialMissionStarted();
     }
   } catch (err: unknown) {
     const message =
