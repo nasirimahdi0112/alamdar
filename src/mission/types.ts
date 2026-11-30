@@ -221,7 +221,7 @@ export interface MissionWorldBridge {
   readonly onRewardRelationship?: (characterId: CharacterId, delta: number) => void;
   readonly onRewardUnlock?: (unlockId: string, description: string) => void;
   readonly onRewardItem?: (itemId: string, description: string) => void;
-  readonly onMissionCompletedNarrative?: (missionId: string, episode: number) => void;
+  readonly onMissionCompletedNarrative?: (missionId: string, episode: number) => void | Promise<void>;
   readonly onMissionStartedCutscene?: (missionId: string) => void;
   readonly onMissionCompletedCutscene?: (missionId: string, episode: number) => void;
 }

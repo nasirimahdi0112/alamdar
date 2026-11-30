@@ -317,7 +317,15 @@ export class MissionManager {
 
     this.unlockFollowUpMissions(mission);
     this.syncChainsAfterCompletion();
-    this.worldBridge.onMissionCompletedNarrative?.(mission.id, mission.episode);
+    // پشتیبانی از کال‌بک async روایت (بارگذاری اپیزود بعدی ممکن است Promise باشد)
+    try {
+      const narrativeResult = this.worldBridge.onMissionCompletedNarrative?.(mission.id, mission.episode);
+      if (narrativeResult instanceof Promise) {
+        void narrativeResult.catch(() => undefined);
+      }
+    } catch {
+      // ignore narrative errors
+    }
     this.worldBridge.onMissionCompletedCutscene?.(mission.id, mission.episode);
     this.missionSystem.triggerMissionEvent(new MissionEvent('MISSION_COMPLETED', {
       missionId: mission.id, missionTitle: mission.title, missionType: mission.type, rewards: mission.rewards.map((r) => r.toConfig()),
@@ -474,6 +482,14 @@ export class MissionManager {
       morale: frame?.morale ?? this.storyState.morale,
       timeOfDay: frame?.timeOfDay ?? this.storyState.timeOfDay,
     };
+  }
+
+  /** اطمینان از اینکه کال‌بک‌های داستانی async به درستی await می‌شوند */
+  public async notifyMissionCompletedNarrative(missionId: string, episode: number): Promise<void> {
+    const cb = this.worldBridge.onMissionCompletedNarrative;
+    if (!cb) return;
+    const result = cb(missionId, episode);
+    if (result instanceof Promise) await result;
   }
 
   private buildProgressionContext(base: MissionEvalContext): ProgressionEvalContext {

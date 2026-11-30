@@ -86,8 +86,25 @@ export class WebGL2Fallback extends Renderer {
 
   public constructor() {
     super();
-    this.boundLost = (e: Event) => { e.preventDefault(); this.contextLost = true; };
-    this.boundRestored = () => { this.contextLost = false; this.sceneUploaded = false; this.worldUploaded = false; };
+    this.boundLost = (e: Event) => {
+      e.preventDefault();
+      this.contextLost = true;
+      console.warn('[WebGL2Fallback] Context lost — waiting for restoration');
+    };
+    this.boundRestored = () => {
+      this.contextLost = false;
+      this.sceneUploaded = false;
+      this.worldUploaded = false;
+      // Rebuild post-processing FBO after restoration
+      if (this.gl && this.canvas) {
+        try {
+          this.resize(this.canvas.width || window.innerWidth, this.canvas.height || window.innerHeight);
+          console.info('[WebGL2Fallback] Context restored');
+        } catch (e) {
+          console.warn('[WebGL2Fallback] Restore failed', e);
+        }
+      }
+    };
   }
 
   public getBackendName(): GraphicsBackend { return 'WebGL2'; }

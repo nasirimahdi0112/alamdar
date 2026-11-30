@@ -305,13 +305,17 @@ class MainNightScene implements Scene {
       if (input.isKeyPressed('f7') && crowdMgr.toggleChant()) missionMgr.onChantStarted();
 
       // چرخش دوربین با درگ ماوس (با اعمال حساسیت و معکوس محور عمودی از تنظیمات)
+      // Note: mouse delta is frame-based, not physics-step based — processed once per fixed step
+      // but clamped to avoid double-counting when multiple fixed steps occur per render frame
       const { dx, dy } = input.getMouseDelta();
-      if ((input.isMouseButtonDown(0) || input.isMouseButtonDown(2)) && (dx !== 0 || dy !== 0)) {
+      const clampedDx = Math.max(-80, Math.min(80, dx));
+      const clampedDy = Math.max(-80, Math.min(80, dy));
+      if ((input.isMouseButtonDown(0) || input.isMouseButtonDown(2)) && (clampedDx !== 0 || clampedDy !== 0)) {
         const player = charMgr.getActiveCharacter();
         const sens = this.engine.settings.mouseSensitivity;
         const ySign = this.engine.settings.invertY ? -1 : 1;
         this.tempFollowTarget.set(player.position.x, player.position.y + player.heightMeters * 0.82, player.position.z);
-        camera.orbitAround(this.tempFollowTarget, dx * 0.007 * sens, dy * 0.006 * sens * ySign);
+        camera.orbitAround(this.tempFollowTarget, clampedDx * 0.007 * sens, clampedDy * 0.006 * sens * ySign);
       }
 
       // زوم دوربین با اسکرول

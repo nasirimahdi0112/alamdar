@@ -238,8 +238,9 @@ export class Engine {
           if (delta >= 0) this.crowdManager?.morale.boostMorale(delta, 100, refPos);
           else this.crowdManager?.morale.reduceMorale(Math.abs(delta), 100, refPos);
         },
-        onMissionCompletedNarrative: (id, ep) => {
-          this.narrativeManager?.onMissionCompleted(id, ep);
+        onMissionCompletedNarrative: async (id, ep) => {
+          const result = this.narrativeManager?.onMissionCompleted(id, ep);
+          if (result instanceof Promise) await result;
           this.nightManager?.recordMission(id, true);
         },
         onMissionStartedCutscene: (id) => {
