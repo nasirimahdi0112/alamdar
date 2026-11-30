@@ -54,13 +54,45 @@ export class CameraRig {
     this.smoothFactor = MathUtils.clamp(smooth, 0.01, 1.0);
   }
 
-  /** به‌روزرسانی فیزیکی موقعیت، چرخش، لرزش و ماتریس‌های دید و پرسپکتیو */
+  // حالت Verlet-like برای هم‌ترازی با فیزیک پرچم
+  private verletPrev = new Vec3(0, 4, 18);
+  private dampingVerlet = 0.965;
+  private maxExcursion = 28.0;
+  private stiffness = 0.92;
+
+  /** به‌روزرسانی فیزیکی هم‌تراز پرچم: Verlet + enforceInextensibility + ۱۲ iteration-like smoothing */
   public update(dt: number): void {
     const safeDt = Math.max(dt, 1 / 240);
     this.prevPosition.copy(this.position);
 
+    // Verlet-style spring به سمت targetPosition – مشابه ClothSimulation.enforceInextensibility
+    // v = (pos - prev) * dampingVerlet^(dt*60)
+    const stepDamping = Math.pow(this.dampingVerlet, safeDt * 60);
+    const vx = (this.position.x - this.verletPrev.x) * stepDamping;
+    const vy = (this.position.y - this.verletPrev.y) * stepDamping;
+    const vz = (this.position.z - this.verletPrev.z) * stepDamping;
+
+    // لایه دوم lerp کلاسیک برای پایداری + فنر Verlet
     const alpha = MathUtils.clamp(1 - Math.exp(-this.smoothFactor * 60 * safeDt), 0.01, 1);
-    this.position.lerp(this.targetPosition, alpha);
+    // force spring factor مشابه stiffness حل قیدهای پرچم (0.92، 14 iter)
+    const springFactor = this.stiffness * alpha;
+
+    this.verletPrev.copy(this.position);
+    this.position.x += vx * 0.22 + (this.targetPosition.x - this.position.x) * springFactor;
+    this.position.y += vy * 0.22 + (this.targetPosition.y - this.position.y) * springFactor;
+    this.position.z += vz * 0.22 + (this.targetPosition.z - this.position.z) * springFactor;
+
+    // enforceInextensibility دوربین: سقف جهش از target به اندازه maxExcursion * 1.015 (مثل پارچه)
+    const dx = this.position.x - this.targetPosition.x;
+    const dy = this.position.y - this.targetPosition.y;
+    const dz = this.position.z - this.targetPosition.z;
+    const dist = Math.hypot(dx, dy, dz);
+    const maxStretch = this.maxExcursion * 1.015;
+    if (dist > maxStretch) {
+      const s = maxStretch / dist;
+      this.position.set(this.targetPosition.x + dx * s, this.targetPosition.y + dy * s, this.targetPosition.z + dz * s);
+    }
+
     this.rotation.slerp(this.targetRotation, alpha);
     this.fov = MathUtils.lerp(this.fov, this.targetFOV, alpha);
 
@@ -92,11 +124,20 @@ export class CameraRig {
     this.rebuildMatrices();
   }
 
+  public setDampingVerlet(d: number): void {
+    this.dampingVerlet = MathUtils.clamp(d, 0.88, 0.992);
+  }
+
+  public setMaxExcursion(m: number): void {
+    this.maxExcursion = Math.max(2, m);
+  }
+
   /** تنظیم فوری موقعیت دوربین بدون پرش سرعت */
   public setPosition(pos: Vec3): void {
     this.position.copy(pos);
     this.targetPosition.copy(pos);
     this.prevPosition.copy(pos);
+    this.verletPrev.copy(pos);
     this.rebuildMatrices();
   }
 

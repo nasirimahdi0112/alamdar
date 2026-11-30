@@ -107,7 +107,33 @@ export class CrowdAnimation {
     return { weights: this.blendScratch, dominantClip: bestName };
   }
 
-  /** انتخاب و ترکیب خودکار انیمیشن فرد از BlendTree دو‌بعدی بر اساس حالت، سرعت و احساس */
+  // باد ثانویه هم‌تراز پرچم: اعمال sway سینوسی + توربولانس به هر نهاد
+  private windTime = 0;
+  public windStrength = 2.5;
+  public windDirectionX = 1.0;
+  public windDirectionZ = 0.3;
+
+  public setWind(strength: number, dirX: number, dirZ: number): void {
+    this.windStrength = MathUtils.clamp(strength, 0, 14);
+    this.windDirectionX = dirX;
+    this.windDirectionZ = dirZ;
+  }
+
+  private applyWindSway(entity: CrowdEntity, dt: number): void {
+    this.windTime += dt;
+    const alongWind = entity.position.x * this.windDirectionX + entity.position.z * this.windDirectionZ;
+    const primary = Math.sin(alongWind * 0.35 - this.windTime * (1.8 + this.windStrength * 0.25)) * 0.06 * this.windStrength * 0.12;
+    const secondary = Math.sin(alongWind * 0.85 - this.windTime * 2.2 + entity.id * 0.37) * 0.03 * this.windStrength * 0.08;
+    const sway = primary + secondary;
+    // اعمال به وزن‌های انیمیشن به عنوان offset جانبی (مثل flag lift)
+    entity.animation.weights[3] = MathUtils.clamp(entity.animation.weights[3] + sway * 0.015, 0, 1);
+    // ذخیره offset بصری برای رندر (اگر فیلد موجود باشد)
+    const anyE = entity as unknown as Record<string, number>;
+    anyE.windSwayX = sway * this.windDirectionX;
+    anyE.windSwayZ = sway * this.windDirectionZ;
+  }
+
+  /** انتخاب و ترکیب خودکار انیمیشن فرد از BlendTree دو‌بعدی بر اساس حالت، سرعت و احساس + باد */
   public updateEntity(entity: CrowdEntity, dt: number): void {
     const horizSpeed = Math.hypot(entity.velocity.x, entity.velocity.z);
     const speedNorm = MathUtils.clamp(horizSpeed / Math.max(0.6, entity.baseSpeed), 0, 1);
@@ -159,5 +185,8 @@ export class CrowdAnimation {
       w[c] = MathUtils.lerp(w[c], spec.channelWeights[c], blend);
     }
     w[7] = MathUtils.clamp(0.4 + spec.emotionCoord * 0.6, 0.3, 1.2);
+
+    // اعمال sway باد ثانویه هم‌تراز پرچم
+    this.applyWindSway(entity, dt);
   }
 }

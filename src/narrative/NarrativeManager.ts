@@ -135,7 +135,7 @@ export class NarrativeManager {
   }
 
   /** اتصال تکمیل مأموریت‌های اصلی به پیشرفت اپیزودها، تغییر خودکار محیط مرحله و ثبت خاطره داستانی */
-  public onMissionCompleted(missionId: string, episode: number): void {
+  public async onMissionCompleted(missionId: string, episode: number): Promise<void> {
     this.storyState.completeQuest(missionId);
     if (missionId === 'hidden_201_nights') {
       this.storyState.setFlag('راز_شب_دویست_و_یکم', true);
@@ -145,7 +145,8 @@ export class NarrativeManager {
     if (missionId === `ep${episode}_main_3`) {
       this.completeEpisode(episode);
       if (episode < DIALOGUE_CONFIG.NARRATIVE.TOTAL_EPISODES && this.storyState.currentEpisode <= episode) {
-        void this.startEpisode(episode + 1);
+        // منتظر بارگذاری کامل اپیزود بعدی قبل از ادامه، تا مأموریت‌های اپیزود جدید بلافاصله در دسترس باشند
+        await this.startEpisode(episode + 1);
         return;
       }
     }

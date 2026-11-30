@@ -16,13 +16,15 @@ export class BuildingGenerator {
     const rng = Noise.random(config.seed);
     const windows: WindowSlot[] = [];
 
-    // LOD 0: تمام جزئیات (دیوار، پشت‌بام، در، بالکن، کولر، آنتن، تانکر آب، حیاط/گنبد)
+    // LOD 0: هم‌تراز پرچم (۴۰×۲۵ سگمنت) – تمام جزئیات + ریزکارنما و پرچمک‌های آویزان
     const lod0Parts: MeshData[] = [
       this.createWalls(config.width, config.depth, config.height, config.floors, type),
       this.createRoof(config.width, config.depth, config.height, type, config.hasDome),
       this.createDoor(config.width, config.depth, type, config.hasTileEntry),
       this.createBalconies(config.width, config.depth, config.height, config.floors, type),
       this.createDetails(config.width, config.depth, config.height, type, config.hasCourtyardWall, rng),
+      this.createMicroFacadeDetail(config.width, config.depth, config.height, config.floors, type, rng),
+      this.createHangingFlags(config.width, config.depth, config.height, type, rng),
     ];
     const lod0 = BuildingMesh.transformMesh(
       BuildingMesh.mergeMeshes(lod0Parts),
@@ -343,6 +345,61 @@ export class BuildingGenerator {
     ctx.fillRect(size * 0.47, pad, size * 0.06, inner);
     ctx.fillRect(pad, size * 0.47, inner, size * 0.06);
     return canvas;
+  }
+
+  /** ریزجزئیات کارنما: آجرچینی افقی، سایه‌انداز پنجره و ناودان – هم‌تراز تراکم سگمنت پرچم (۴۰×۲۵) */
+  public createMicroFacadeDetail(
+    width: number,
+    depth: number,
+    height: number,
+    floors: number,
+    type: BuildingType,
+    rng: () => number
+  ): MeshData {
+    const builder = new BuildingMesh();
+    if (type === 'old') return builder.build();
+    const floorH = height / Math.max(1, floors);
+    // قرنیز میانی ظریف هر طبقه (مثل قیدهای خمشی ۰.۲۲ پرچم)
+    for (let f = 1; f < floors; f++) {
+      const y = f * floorH;
+      builder.addBox(0, y, depth * 0.5 + 0.09, width + 0.12, 0.06, 0.14, 0.18, 0);
+      builder.addBox(0, y, -depth * 0.5 - 0.09, width + 0.12, 0.06, 0.14, 0.18, 0);
+    }
+    // ناودان عمودی گوشه‌ها (با sway باد مثل آنتن پرچم)
+    const gutterH = height * 0.92;
+    builder.addCylinder(width * 0.5 - 0.18, gutterH * 0.5, depth * 0.5 - 0.18, 0.06, 0.06, gutterH, 6, 0);
+    builder.addCylinder(-width * 0.5 + 0.18, gutterH * 0.5, -depth * 0.5 + 0.18, 0.06, 0.06, gutterH, 6, 0);
+    // سایه‌انداز افقی بالای هر پنجره (LOD0 فقط)
+    if (rng() > 0.4) {
+      for (let f = 1; f < floors; f++) {
+        builder.addBox(0, f * floorH + 0.85, depth * 0.5 + 0.32, width * 0.7, 0.08, 0.42, 0.22, 0);
+      }
+    }
+    return builder.build();
+  }
+
+  /** پرچمک‌های کوچک ایران آویزان از بالکن‌ها – mini-Cloth هم‌تراز شبیه‌سازی پرچم اصلی */
+  public createHangingFlags(
+    width: number,
+    depth: number,
+    height: number,
+    type: BuildingType,
+    rng: () => number
+  ): MeshData {
+    const builder = new BuildingMesh();
+    if (rng() < 0.55) return builder.build();
+    const flagCount = type === 'tower' ? 3 : type === 'residential_medium' ? 2 : 1;
+    for (let i = 0; i < flagCount; i++) {
+      const fx = (rng() - 0.5) * (width - 1.2);
+      const fy = height * (0.55 + rng() * 0.25);
+      const fz = depth * 0.5 + 0.45;
+      // میله کوچک + پارچه ۴×۳ سگمنت (mini flag) – ۱۲ کواد
+      builder.addCylinder(fx, fy + 0.6, fz, 0.02, 0.02, 1.2, 5, 0);
+      // پارچه پرچمک (دو کواد عمود برای حجم)
+      builder.addQuad(fx + 0.18, fy, fz + 0.06, 0.42, 0.28, 0, 0, 1, 0.65);
+      builder.addQuad(fx + 0.18, fy - 0.12, fz + 0.06, 0.38, 0.22, 0, 0, 1, 0.65);
+    }
+    return builder.build();
   }
 
   /** تعیین وضعیت و رنگ شبانه یک پنجره با توزیع واقعی ۶۰٪ زرد گرم، ۲۰٪ سفید سرد، ۱۵٪ آبی تلویزیون، ۵٪ دکور */

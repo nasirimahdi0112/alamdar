@@ -119,16 +119,20 @@ export class Camera {
     return this.mode;
   }
 
-  /** تغییر بین حالت سوم‌شخص و دوربین آزاد (با کلید Tab) */
+  private savedNonFreeMode: CameraMode = 'third_person';
+
+  /** تغییر بین حالت سوم‌شخص/اول‌شخص و دوربین آزاد (با کلید G) */
   public toggleMode(): CameraMode {
-    this.mode = this.mode === 'free' ? 'third_person' : 'free';
     if (this.mode === 'free') {
-      this.desiredPosition.copy(this.position);
-      this.desiredTarget.copy(this.target);
-    } else {
+      this.mode = this.savedNonFreeMode;
       this.shoulderOffset = CHARACTER_CONFIG.CAMERA.SHOULDER_OFFSET;
       this.targetRadius = CHARACTER_CONFIG.CAMERA.DEFAULT_DISTANCE;
       this.targetPhi = 1.28;
+    } else {
+      this.savedNonFreeMode = this.mode;
+      this.mode = 'free';
+      this.desiredPosition.copy(this.position);
+      this.desiredTarget.copy(this.target);
     }
     return this.mode;
   }

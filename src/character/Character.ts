@@ -151,6 +151,10 @@ export class Character implements Interactable {
 
     const windDir = input?.windDirection ?? Vec3.right();
     const windStr = input?.windStrength ?? 2.5;
+    // wetness from weather system (if exposed via input collisionCheck context or global)
+    const anyInput = input as unknown as Record<string, number> | undefined;
+    const wetness = anyInput?.wetness !== undefined ? MathUtils.clamp(anyInput.wetness, 0, 1) : 0;
+    if (wetness !== this.physics.wetness) this.physics.setWetness(wetness);
 
     // به‌روزرسانی انیمیشن اسکلتی و اعمال روی استخوان‌ها
     this.animationPlayer.update(dt);

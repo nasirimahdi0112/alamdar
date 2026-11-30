@@ -384,16 +384,24 @@ export class CrowdManager {
     };
   }
 
+  // LOD هیسترزیس ۱۰٪ هم‌تراز enforceInextensibility پرچم (۱.۵٪ کشش) برای جلوگیری از pop
+  private lodHysteresis = 0.10;
+  private prevLodForEntity = new Map<number, number>();
+
   /**
    * فرستام کالینگ، مرتب‌سازی بر اساس فاصله و بسته‌بندی در ۴ سطح LOD (۰ تا ۳۰۰ متر) + سایه (<۵۰ متر)
+   * با هیسترزیس هم‌تراز پرچم و wind sway ثانویه
    */
   private buildRenderBatch(camera: Camera): void {
     const frustumVisible = this.crowdSystem.getEntitiesInFrustum(camera);
     const visible = this.optimizer.update(camera.position, frustumVisible);
     const limit = Math.min(visible.length, this.maxVis, this.optimizer.getMaxVisible());
-    const d0Sq = CROWD_CONFIG.RENDERING.HIGH_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.HIGH_DETAIL_DISTANCE;
-    const d1Sq = CROWD_CONFIG.RENDERING.MEDIUM_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.MEDIUM_DETAIL_DISTANCE;
-    const d2Sq = CROWD_CONFIG.RENDERING.LOW_DETAIL_DISTANCE * CROWD_CONFIG.RENDERING.LOW_DETAIL_DISTANCE;
+    const base0 = CROWD_CONFIG.RENDERING.HIGH_DETAIL_DISTANCE;
+    const base1 = CROWD_CONFIG.RENDERING.MEDIUM_DETAIL_DISTANCE;
+    const base2 = CROWD_CONFIG.RENDERING.LOW_DETAIL_DISTANCE;
+    const d0Sq = base0 * base0;
+    const d1Sq = base1 * base1;
+    const d2Sq = base2 * base2;
     const shadowSq = CROWD_CONFIG.RENDERING.SHADOW_DISTANCE * CROWD_CONFIG.RENDERING.SHADOW_DISTANCE;
 
     this.lod0Count = 0;
@@ -405,12 +413,20 @@ export class CrowdManager {
     for (let i = 0; i < limit; i++) {
       const e = visible[i];
       const dSq = e.cameraDistSq;
+      const prevLod = this.prevLodForEntity.get(e.id) ?? 1;
+      // هیسترزیس: اگر قبلا LOD0 بود، مرز را ۱۰٪ دورتر ببر تا pop نکند (مثل flag sweep)
+      const bias = prevLod === 0 ? 1 + this.lodHysteresis : prevLod === 3 ? 1 - this.lodHysteresis : 1;
+      let lod = 3;
+      if (dSq <= d0Sq * bias) lod = 0;
+      else if (dSq <= d1Sq * bias) lod = 1;
+      else if (dSq <= d2Sq * bias) lod = 2;
+      this.prevLodForEntity.set(e.id, lod);
 
-      if (dSq <= d0Sq) {
+      if (lod === 0) {
         this.writeInstance30(this.lod0Buf, this.lod0Count++, e);
-      } else if (dSq <= d1Sq) {
+      } else if (lod === 1) {
         this.writeInstance30(this.lod1Buf, this.lod1Count++, e);
-      } else if (dSq <= d2Sq) {
+      } else if (lod === 2) {
         this.writeInstance30(this.lod2Buf, this.lod2Count++, e);
       } else {
         this.impostorEntities.push(e);
@@ -431,17 +447,21 @@ export class CrowdManager {
     this.lastVisibleTotal = this.lod0Count + this.lod1Count + this.lod2Count + this.impostorCount;
   }
 
-  /** بسته‌بندی دقیق ۳۰ float = ۱۲۰ بایت برای هر فرد: ماتریس مدل + ۸ وزن انیمیشن + رنگ لباس + مقیاس */
+  /** بسته‌بندی دقیق ۳۰ float = ۱۲۰ بایت برای هر فرد: ماتریس مدل + ۸ وزن انیمیشن + رنگ + مقیاس + wind sway */
   private writeInstance30(buf: Float32Array, index: number, e: CrowdEntity): void {
     const o = index * 30;
     const c = Math.cos(e.rotation);
     const s = Math.sin(e.rotation);
+    // wind sway offset هم‌تراز پرچم (از CrowdAnimation.applyWindSway)
+    const anyE = e as unknown as Record<string, number>;
+    const swayX = anyE.windSwayX ?? 0;
+    const swayZ = anyE.windSwayZ ?? 0;
 
-    // ماتریس مدل ستون‌محور (Model Matrix - 16 float)
+    // ماتریس مدل ستون‌محور (Model Matrix - 16 float) + sway باد
     buf[o] = c; buf[o + 1] = 0; buf[o + 2] = -s; buf[o + 3] = 0;
     buf[o + 4] = 0; buf[o + 5] = 1; buf[o + 6] = 0; buf[o + 7] = 0;
     buf[o + 8] = s; buf[o + 9] = 0; buf[o + 10] = c; buf[o + 11] = 0;
-    buf[o + 12] = e.position.x; buf[o + 13] = e.position.y; buf[o + 14] = e.position.z; buf[o + 15] = 1;
+    buf[o + 12] = e.position.x + swayX; buf[o + 13] = e.position.y; buf[o + 14] = e.position.z + swayZ; buf[o + 15] = 1;
 
     // ۸ وزن انیمیشن
     const w = e.animation.weights;
