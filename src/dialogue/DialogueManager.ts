@@ -41,7 +41,7 @@ export class DialogueManager {
   private activeNpc: Character | null = null;
   private activeSpeakers: Set<CharacterId> = new Set();
   private onStateToggleCallback: ((isActive: boolean) => void) | null = null;
-  private onDialogueCompletedCallback: ((treeId: string, speakers: CharacterId[]) => void) | null = null;
+  private onDialogueCompletedCallback: ((treeId: string, speakers: CharacterId[], npc: Character | null) => void) | null = null;
   private onChoiceMadeCallback: ((choiceText: string, speaker: string) => void) | null = null;
   private cinematicHandler: ((cutsceneId: string) => Promise<void>) | null = null;
   private initialized = false;
@@ -88,7 +88,7 @@ export class DialogueManager {
     this.onStateToggleCallback = cb;
   }
 
-  public setOnDialogueCompleted(cb: (treeId: string, speakers: CharacterId[]) => void): void {
+  public setOnDialogueCompleted(cb: (treeId: string, speakers: CharacterId[], npc: Character | null) => void): void {
     this.onDialogueCompletedCallback = cb;
   }
 
@@ -204,7 +204,7 @@ export class DialogueManager {
     this.active = true;
     this.activeNpc = npc ?? null;
     this.activeSpeakers.clear();
-    if (npc && npc.anchorDialogueTree !== 'npc_street_citizen') {
+    if (npc?.isAnchoredStoryNpc && npc.anchorDialogueTree !== 'npc_street_citizen') {
       const speakerId = npc.type.toUpperCase() as CharacterId;
       this.activeSpeakers.add(speakerId);
     }
@@ -276,6 +276,7 @@ export class DialogueManager {
     if (!this.active) return;
     const finishedTreeId = this.currentDialogue?.id ?? '';
     const speakers = Array.from(this.activeSpeakers);
+    const npc = this.activeNpc;
     this.active = false;
     this.activeNpc = null;
     this.activeSpeakers.clear();
@@ -288,7 +289,7 @@ export class DialogueManager {
     this.dialogueSystem.history.save();
     this.narrativeManager.save();
     if (finishedTreeId) {
-      this.onDialogueCompletedCallback?.(finishedTreeId, speakers);
+      this.onDialogueCompletedCallback?.(finishedTreeId, speakers, npc);
     }
     this.onStateToggleCallback?.(false);
   }
@@ -312,7 +313,7 @@ export class DialogueManager {
   }
 
   public isOverlayOpen(): boolean {
-    return this.active || this.journal.isVisible() || this.relationshipTracker.isVisible();
+    return this.active || this.episodeTitleCard.isVisible() || this.journal.isVisible() || this.relationshipTracker.isVisible();
   }
 
   public getCurrentNode(): DialogueNode | null {

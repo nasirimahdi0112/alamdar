@@ -79,6 +79,8 @@ export class NarrativeManager {
 
     // بارگذاری فوری اپیزود اول برای آغاز بی‌درنگ بازی
     await this.episodeManager.loadEpisode(this.storyState.currentEpisode);
+    this.episodeManager.setCurrentEpisode(this.storyState.currentEpisode);
+    this.actManager.setCurrentAct(this.storyState.currentAct);
     this.initialized = true;
   }
 

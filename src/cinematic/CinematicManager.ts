@@ -254,6 +254,7 @@ export class CinematicManager {
   /** بررسی و اجرای خودکار کات‌سین مرتبط با مأموریت، رویداد یا نزدیکی مکان */
   public triggerByMission(missionId: string): void {
     for (const cs of this.cutscenes.values()) {
+      if (this.completedIds.has(cs.id)) continue;
       for (const tr of cs.triggers) {
         if (tr.type === 'mission' && tr.condition.missionId === missionId && tr.canFire()) {
           tr.markTriggered();

@@ -37,7 +37,7 @@ export class MissionHUD {
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'mission-hud-title-wrap';
-    titleWrap.title = 'کلیک برای باز کردن لیست کامل مأموریت‌ها (M)';
+    titleWrap.title = 'کلیک برای باز کردن لیست کامل مأموریت‌ها (L)';
     titleWrap.addEventListener('click', onOpenList);
 
     this.iconEl = document.createElement('span');
@@ -77,8 +77,8 @@ export class MissionHUD {
     const listBtn = document.createElement('button');
     listBtn.type = 'button';
     listBtn.className = 'mission-hud-btn';
-    listBtn.textContent = 'M';
-    listBtn.title = 'لیست کامل مأموریت‌ها (M)';
+    listBtn.textContent = 'L';
+    listBtn.title = 'لیست کامل مأموریت‌ها (L)';
     listBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       onOpenList();

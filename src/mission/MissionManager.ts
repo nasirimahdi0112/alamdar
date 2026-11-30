@@ -1,4 +1,5 @@
 import type { AudioManager } from '@/audio/AudioManager';
+import type { Character } from '@/character/Character';
 import { MissionAudio } from '@/audio/MissionAudio';
 import MISSION_CONFIG from '@/config/missionConfig';
 import type { Mission } from '@/mission/Mission';
@@ -58,6 +59,7 @@ export class MissionManager {
 
   private initialized = false;
   private evalTimer = 0;
+  private saveTimer = 0;
   private landmarkTimer = 0;
   private lastWeather: WeatherType = 'CLEAR';
   private lastPlayerX = 0;
@@ -166,7 +168,7 @@ export class MissionManager {
   }
 
   public ensureInitialMissionStarted(): void {
-    if (this.activeMissions.length > 0) return;
+    if (this.activeMissions.some((m) => m.type === 'MAIN')) return;
     const starter = this.missionSystem.getMission('ep1_main_1');
     if (starter && !starter.state.isCompleted()) {
       this.startMission('ep1_main_1');
@@ -180,6 +182,11 @@ export class MissionManager {
   public update(dt: number, frame?: MissionWorldFrame): void {
     if (!this.initialized || dt <= 0) return;
     this.progressionManager.update(dt);
+    this.saveTimer += dt;
+    if (this.saveTimer >= 5) {
+      this.saveTimer = 0;
+      this.missionSystem.save();
+    }
 
     if (frame) {
       this.lastPlayerX = frame.playerPosition.x;
@@ -260,8 +267,7 @@ export class MissionManager {
 
   public startMission(missionId: string): boolean {
     const mission = this.missionSystem.getMission(missionId);
-    if (!mission || mission.state.isActive()) return false;
-    if (mission.state.isLocked() && !mission.canStart(this.storyState, this.completedMissions)) return false;
+    if (!mission || !mission.canStart(this.storyState, this.completedMissions)) return false;
 
     this.missionSystem.activateMission(mission);
     if (!this.activeMissions.some((m) => m.id === mission.id)) this.activeMissions.push(mission);
@@ -278,7 +284,9 @@ export class MissionManager {
   public completeMission(missionId: string): void {
     const mission = this.missionSystem.getMission(missionId);
     if (!mission || mission.state.isCompleted()) return;
-
+    // Exploration missions can be completed by discovering a landmark without
+    // being manually started. Enter ACTIVE first so the completion is persisted.
+    if (!mission.state.isActive() && !mission.state.transitionTo('ACTIVE')) return;
     mission.complete();
     this.activeMissions = this.activeMissions.filter((m) => m.id !== missionId);
     this.completedMissions.add(missionId);
@@ -383,8 +391,12 @@ export class MissionManager {
   private rebuildMissionLists(): void {
     this.activeMissions = [];
     this.availableMissions = [];
-    for (const m of this.missionSystem.getAllMissions()) {
-      if (m.state.isCompleted()) this.completedMissions.add(m.id);
+    this.completedMissions.clear();
+    const missions = this.missionSystem.getAllMissions();
+    // Collect completions first: prerequisites may be registered later.
+    for (const m of missions) if (m.state.isCompleted()) this.completedMissions.add(m.id);
+    for (const m of missions) {
+      if (m.state.isCompleted()) continue;
       else if (m.state.isActive()) this.activeMissions.push(m);
       else if (m.state.isAvailable()) this.availableMissions.push(m);
       else if (m.state.isLocked() && !m.isHidden && m.canStart(this.storyState, this.completedMissions)) {
@@ -406,16 +418,21 @@ export class MissionManager {
     return this.missionSystem.getMission(missionId)?.isComplete() ?? false;
   }
 
-  public onDialogueCompleted(treeId: string, speakerIds: readonly CharacterId[]): void {
+  public onDialogueCompleted(treeId: string, speakerIds: readonly CharacterId[], npc: Character | null = null): void {
     this.progressionManager.statTracker.incrementStat('dialoguesCompleted', 1);
     this.progressionManager.completionTracker.collectStory(treeId);
     for (const sp of speakerIds) this.progressionManager.completionTracker.meetNpc(sp);
+    // Story narration is not a conversation with an NPC. A character mentioned
+    // in a dialogue also must not satisfy an objective at a different location.
+    if (!npc) return;
+    const npcId = npc.isAnchoredStoryNpc && npc.anchorDialogueTree !== 'npc_street_citizen'
+      ? npc.type.toUpperCase() : null;
     for (const mission of [...this.activeMissions]) {
       for (const obj of mission.objectives) {
         if (obj.isComplete() || obj.type !== 'TALK_TO') continue;
+        if (obj.location && Math.hypot(npc.position.x - obj.location.x, npc.position.z - obj.location.z) > obj.radius) continue;
         const matchAny = !obj.targetEntity || obj.targetEntity === 'ANY_NPC';
-        const matchSpeaker = obj.targetEntity ? speakerIds.includes(obj.targetEntity as CharacterId) : false;
-        if (matchAny || matchSpeaker) this.trackObjective(mission.id, obj.id, obj.currentValue + 1);
+        if (matchAny || obj.targetEntity === npcId) this.trackObjective(mission.id, obj.id, obj.currentValue + 1);
       }
     }
   }

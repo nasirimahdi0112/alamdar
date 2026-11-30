@@ -463,3 +463,20 @@ body {
   padding: 3px 9px;
   font-variant-numeric: tabular-nums;
 }
+
+/* Keep status cards legible and prevent long hints from covering the player. */
+.hud-container { opacity: 1; }
+.hud-top-right { max-width: min(290px, 42vw); }
+.hud-bottom-right { max-width: min(600px, 55vw); }
+.hud-control-line { white-space: normal; }
+@media (max-width: 700px) {
+  .hud-top-right { max-width: 44vw; padding: 7px 9px; gap: 3px; }
+  .hud-city-meta, .hud-camera-meta, .hud-audio-status, .hud-wind-meta { display: none; }
+  .hud-bottom-right { max-width: 45vw; font-size: .7rem; }
+  .hud-minimap-wrap { width: 96px; height: 96px; }
+  .hud-minimap-canvas { width: 92px; height: 92px; }
+}
+@media (max-width: 780px) {
+  .hud-night-label { overflow-wrap: anywhere; }
+  .hud-top-right { max-width: min(250px, 38vw); }
+}

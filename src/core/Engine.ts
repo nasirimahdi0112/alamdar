@@ -252,8 +252,8 @@ export class Engine {
       },
     });
     await this.missionManager.init(document.getElementById('ui-overlay') ?? document.body);
-    this.dialogueManager.setOnDialogueCompleted((treeId, speakers) => {
-      this.missionManager?.onDialogueCompleted(treeId, speakers);
+    this.dialogueManager.setOnDialogueCompleted((treeId, speakers, npc) => {
+      this.missionManager?.onDialogueCompleted(treeId, speakers, npc);
       this.nightManager?.recordDialogue(treeId, speakers);
     });
     this.dialogueManager.setOnChoiceMade((text, speaker) => {
@@ -413,7 +413,7 @@ export class Engine {
   }
 
   /** ورود از منوی انتخاب کاراکتر به حالت گیم‌پلی فعال با فعال‌سازی HUD و صدا */
-  public enterPlaying(): void {
+  public enterPlaying(startInitialMission = true): void {
     if (!this.gameLoop) {
       throw new Error('ابتدا باید متد init موتور فراخوانی شود.');
     }
@@ -421,7 +421,7 @@ export class Engine {
     this.ui.showHUD();
     this.ui.loadingScreen.hide();
     this.missionManager?.ui?.setGameplayVisible(true);
-    this.missionManager?.ensureInitialMissionStarted();
+    if (startInitialMission) this.missionManager?.ensureInitialMissionStarted();
     this.nightManager?.setHudVisible(true);
     if (this.nightManager && !this.nightManager.isNightActive()) {
       this.nightManager.startNight(this.nightManager.getCurrentNight(), true);

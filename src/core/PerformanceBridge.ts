@@ -1,3 +1,4 @@
+import { GameState } from '@/config/types';
 import { DebugUI } from '@/debug/DebugUI';
 import type { DebugConsoleCallbacks } from '@/debug/types';
 import type { InputManager } from '@/input/InputManager';
@@ -165,7 +166,13 @@ export function createEnginePerformanceBridge(
       engine.crowdManager?.optimizer.setCullingEnabled(enabled);
       try { engine.getRenderer().setCullingEnabled(enabled); } catch { /* رندرر آماده نیست */ }
     },
-    onNotify: (msg, severity) => hud.showToast(msg, severity),
+    onNotify: (msg, severity) => {
+      // Warnings remain available in the performance panel, but should not
+      // obscure the character selection or cinematic shots.
+      if (engine.getState() === GameState.PLAYING && !engine.cinematicManager?.isCutscenePlaying()) {
+        hud.showToast(msg, severity);
+      }
+    },
   };
 }
 

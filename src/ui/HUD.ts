@@ -157,7 +157,16 @@ export class HUD {
     topRight.appendChild(this.cityMetaEl);
     topRight.appendChild(this.cameraModeEl);
     topRight.appendChild(this.audioStatusEl);
-    topRight.appendChild(narrativeBar);
+    // Keep the large collection of navigation actions behind a compact menu.
+    const navigation = document.createElement('details');
+    navigation.className = 'hud-navigation';
+    const navigationLabel = document.createElement('summary');
+    navigationLabel.textContent = '☰ منوی بازی';
+    navigation.append(navigationLabel, narrativeBar);
+    narrativeBar.addEventListener('click', (event) => {
+      if (event.target instanceof Element && event.target.closest('button')) navigation.open = false;
+    });
+    topRight.appendChild(navigation);
 
     // بالا-مرکز: قطب‌نمای زنده جهات جغرافیایی
     const compassWrap = document.createElement('div');

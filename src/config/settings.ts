@@ -111,7 +111,7 @@ export function createDefaultSettings(): GameSettings {
     showFps: true,
     showMinimap: true,
     showAudioVisualizer: true,
-    showControlHints: true,
+    showControlHints: false,
     showCrowdHeatmap: false,
     subtitleSize: 'medium',
   };

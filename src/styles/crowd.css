@@ -235,3 +235,17 @@
 .hidden {
   display: none !important;
 }
+/* Do not stack the morale display underneath the mission tracker. */
+.morale-meter-wrap { top: auto; bottom: 175px; }
+@media (max-width: 700px) {
+  .crowd-counter-card { top: 128px; right: 12px; min-width: 150px; padding: 6px 9px; }
+  .morale-meter-wrap { bottom: 120px; left: 12px; }
+}
+/* The crowd card must sit below the episode status and its menu. */
+.crowd-counter-card { top: 230px; }
+@media (max-width: 700px) { .crowd-counter-card { top: 165px; } }
+@media (max-height: 600px) {
+  .crowd-counter-card { top: auto; bottom: 12px; right: 12px; min-width: 150px; padding: 6px 9px; }
+  /* The full morale card otherwise covers the mission tracker on short screens. */
+  .morale-meter-wrap { display: none !important; }
+}
