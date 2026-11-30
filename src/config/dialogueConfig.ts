@@ -36,7 +36,7 @@ export const DIALOGUE_CONFIG = {
 
   // تنظیمات روایت
   NARRATIVE: {
-    TOTAL_EPISODES: 40, // تعداد کل اپیزودها
+    TOTAL_EPISODES: 10, // تعداد کل اپیزودها
     TOTAL_ACTS: 7, // تعداد پرده‌ها
     EPISODES_PER_ACT: 5, // اپیزود در هر پرده
     TOTAL_ENDINGS: 3, // پایان‌بندی اصلی
